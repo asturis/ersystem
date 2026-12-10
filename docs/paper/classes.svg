@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="645" viewBox="0 0 900 645"><g font-family="Arial" font-size="18" fill="#192b3a">
+<rect x="4" y="5" width="256" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="6" width="254" height="36" fill="#e1edef"/>
+<text x="132" y="30" text-anchor="middle" font-weight="bold">ReservationService</text>
+<text x="16" y="66" text-anchor="start" font-weight="normal">− repository</text>
+<text x="16" y="92" text-anchor="start" font-weight="normal">reserve(), cancel()</text>
+<text x="16" y="118" text-anchor="start" font-weight="normal">save(), manageAccount()</text>
+<rect x="332" y="5" width="240" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="333" y="6" width="238" height="36" fill="#e1edef"/>
+<text x="452" y="30" text-anchor="middle" font-weight="bold">«interface» Repository</text>
+<text x="344" y="66" text-anchor="start" font-weight="normal">events(), bookings()</text>
+<text x="344" y="92" text-anchor="start" font-weight="normal">save(), delete()</text>
+<text x="344" y="118" text-anchor="start" font-weight="normal">authenticate(), reserve()</text>
+<rect x="651" y="5" width="244" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="652" y="6" width="242" height="36" fill="#e1edef"/>
+<text x="773" y="30" text-anchor="middle" font-weight="bold">SqliteRepository</text>
+<text x="663" y="66" text-anchor="start" font-weight="normal">− db : Connection</text>
+<text x="663" y="92" text-anchor="start" font-weight="normal">migrate(), query()</text>
+<text x="663" y="118" text-anchor="start" font-weight="normal">update(), close()</text>
+<path d="M260 65 H332 m-11 -7 l11 7 -11 7" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M651 65 H586" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M572 65 l14 -8 v16 Z" stroke="#254659" stroke-width="2" fill="white" />
+<rect x="4" y="196" width="230" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="197" width="228" height="36" fill="#e1edef"/>
+<text x="119" y="221" text-anchor="middle" font-weight="bold">User</text>
+<text x="16" y="257" text-anchor="start" font-weight="normal">role(), manages()</text>
+<text x="16" y="283" text-anchor="start" font-weight="normal">login, scope</text>
+<rect x="331" y="196" width="242" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="332" y="197" width="240" height="36" fill="#e1edef"/>
+<text x="452" y="221" text-anchor="middle" font-weight="bold">Booking</text>
+<text x="343" y="257" text-anchor="start" font-weight="normal">ticket, cents</text>
+<text x="343" y="283" text-anchor="start" font-weight="normal">reference()</text>
+<rect x="656" y="196" width="239" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="657" y="197" width="237" height="36" fill="#e1edef"/>
+<text x="775.5" y="221" text-anchor="middle" font-weight="bold">Speaker</text>
+<text x="668" y="257" text-anchor="start" font-weight="normal">id, name</text>
+<rect x="290" y="345" width="325" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="291" y="346" width="323" height="36" fill="#e1edef"/>
+<text x="452.5" y="370" text-anchor="middle" font-weight="bold">«abstract» Event</text>
+<text x="302" y="406" text-anchor="start" font-weight="normal">data : Details, kind : Kind</text>
+<text x="302" y="432" text-anchor="start" font-weight="normal">price(ticket), available()</text>
+<text x="302" y="458" text-anchor="start" font-weight="normal">studentPercent()</text>
+<rect x="654" y="345" width="241" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="655" y="346" width="239" height="36" fill="#e1edef"/>
+<text x="774.5" y="370" text-anchor="middle" font-weight="bold">Details</text>
+<text x="666" y="406" text-anchor="start" font-weight="normal">speaker, capacity</text>
+<text x="666" y="432" text-anchor="start" font-weight="normal">start, cents, booked</text>
+<text x="666" y="458" text-anchor="start" font-weight="normal">title, venue, revenue</text>
+<path d="M234 239 H331 M452 294 V345 M775 268 V345 M615 409 H654" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M615 409 l12 -7 12 7 -12 7 Z" stroke="#254659" stroke-width="2" fill="#254659" />
+<path d="M130 129 V157 H452 V196" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<text x="267" y="229" text-anchor="middle" font-weight="normal">1</text>
+<text x="306" y="229" text-anchor="middle" font-weight="normal">0..*</text>
+<text x="478" y="311" text-anchor="middle" font-weight="normal">0..*</text>
+<text x="470" y="339" text-anchor="middle" font-weight="normal">1</text>
+<rect x="4" y="549" width="253" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="550" width="251" height="36" fill="#e1edef"/>
+<text x="130.5" y="574" text-anchor="middle" font-weight="bold">Workshop</text>
+<text x="16" y="610" text-anchor="start" font-weight="normal">studentPercent() = 80</text>
+<rect x="325" y="549" width="253" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="326" y="550" width="251" height="36" fill="#e1edef"/>
+<text x="451.5" y="574" text-anchor="middle" font-weight="bold">Lecture</text>
+<text x="337" y="610" text-anchor="start" font-weight="normal">studentPercent() = 50</text>
+<rect x="642" y="549" width="253" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="643" y="550" width="251" height="36" fill="#e1edef"/>
+<text x="768.5" y="574" text-anchor="middle" font-weight="bold">Concert</text>
+<text x="654" y="610" text-anchor="start" font-weight="normal">studentPercent() = 90</text>
+<path d="M130 549 V515 H769 V549 M452 549 V483" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M452 469 l-9 14 h18 Z" stroke="#254659" stroke-width="2" fill="white" /></g></svg>

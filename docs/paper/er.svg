@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="492" viewBox="0 0 900 492"><g font-family="Arial" font-size="18" fill="#192b3a">
+<rect x="4" y="6" width="252" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="7" width="250" height="36" fill="#e1edef"/>
+<text x="130" y="31" text-anchor="middle" font-weight="bold">speakers</text>
+<text x="16" y="67" text-anchor="start" font-weight="normal">PK   id</text>
+<text x="16" y="93" text-anchor="start" font-weight="normal">UQ   name</text>
+<rect x="4" y="182" width="252" height="176" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="183" width="250" height="36" fill="#e1edef"/>
+<text x="130" y="207" text-anchor="middle" font-weight="bold">events</text>
+<text x="16" y="243" text-anchor="start" font-weight="normal">PK   id</text>
+<text x="16" y="269" text-anchor="start" font-weight="normal">FK   speaker_id</text>
+<text x="16" y="295" text-anchor="start" font-weight="normal">title, venue</text>
+<text x="16" y="321" text-anchor="start" font-weight="normal">kind, start</text>
+<text x="16" y="347" text-anchor="start" font-weight="normal">capacity, cents</text>
+<rect x="338" y="182" width="226" height="176" fill="white" stroke="#254659" stroke-width="2"/><rect x="339" y="183" width="224" height="36" fill="#e1edef"/>
+<text x="451" y="207" text-anchor="middle" font-weight="bold">bookings</text>
+<text x="350" y="243" text-anchor="start" font-weight="normal">PK   id</text>
+<text x="350" y="269" text-anchor="start" font-weight="normal">FK   participant</text>
+<text x="350" y="295" text-anchor="start" font-weight="normal">FK   event_id</text>
+<text x="350" y="321" text-anchor="start" font-weight="normal">FK   ticket</text>
+<text x="350" y="347" text-anchor="start" font-weight="normal">price</text>
+<rect x="644" y="182" width="250" height="150" fill="white" stroke="#254659" stroke-width="2"/><rect x="645" y="183" width="248" height="36" fill="#e1edef"/>
+<text x="769" y="207" text-anchor="middle" font-weight="bold">users</text>
+<text x="656" y="243" text-anchor="start" font-weight="normal">PK   id</text>
+<text x="656" y="269" text-anchor="start" font-weight="normal">UQ   email, login</text>
+<text x="656" y="295" text-anchor="start" font-weight="normal">name, password_hash</text>
+<text x="656" y="321" text-anchor="start" font-weight="normal">organizer, scope</text>
+<rect x="334" y="6" width="234" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="335" y="7" width="232" height="36" fill="#e1edef"/>
+<text x="451" y="31" text-anchor="middle" font-weight="bold">ticket_types</text>
+<text x="346" y="67" text-anchor="start" font-weight="normal">PK   name</text>
+<path d="M130 104 V182 M451 78 V182 M256 262 H338 M564 262 H644" stroke="#254659" stroke-width="2" fill="none" />
+<text x="147" y="125" text-anchor="middle" font-weight="normal">1</text>
+<text x="162" y="168" text-anchor="middle" font-weight="normal">0..*</text>
+<text x="467" y="102" text-anchor="middle" font-weight="normal">1</text>
+<text x="483" y="168" text-anchor="middle" font-weight="normal">0..*</text>
+<text x="268" y="251" text-anchor="middle" font-weight="normal">1</text>
+<text x="318" y="251" text-anchor="middle" font-weight="normal">0..*</text>
+<text x="583" y="251" text-anchor="middle" font-weight="normal">0..*</text>
+<text x="632" y="251" text-anchor="middle" font-weight="normal">1</text>
+<text x="450" y="402" text-anchor="middle" font-weight="bold">Unique pairs</text>
+<text x="450" y="431" text-anchor="middle" font-weight="normal">events (venue, start)     •     events (speaker_id, start)     •     bookings (event_id, participant)</text>
+<text x="450" y="470" text-anchor="middle" font-weight="normal">PK = primary key      FK = foreign key      UQ = unique value</text></g></svg>
