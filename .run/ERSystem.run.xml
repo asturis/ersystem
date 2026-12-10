@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="ERSystem" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="io.github.asturis.ersystem.Launcher" />
+    <module name="ERSystem" />
+    <method v="2"><option name="Make" enabled="true" /></method>
+  </configuration>
+</component>
