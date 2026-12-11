@@ -1,5 +1,5 @@
 #import "lib.typ": *
-#let repository = sys.inputs.at("repository", default: "")
+#let repository = sys.inputs.at("repository", default: "https://github.com/asturis/ERSystem")
 
 #show: paper.with(
   faculty: [Faculty of Electronics and Informatics],
