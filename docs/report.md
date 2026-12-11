@@ -1,0 +1,90 @@
+# Event Reservation System
+
+Object-Oriented Programming Practice · Topic 07 · Java 21 and JavaFX
+
+## Contents
+
+- [Introduction](#introduction)
+- [1. Architecture and data model](design.md) including use cases, class diagram, ER diagram, layers and method descriptions
+- [2. Implementation decisions](#2-implementation-decisions)
+- [3. Verification](#3-verification)
+- [4. Illustrated user manual](ERSystem.pdf#page=10)
+- [Conclusions](#conclusions)
+- [Source code](#source-code)
+
+## Introduction
+
+An administrator needs to know which seats are available when a participant confirms a registration. Storing a separate attendance count can make the displayed capacity disagree with the actual roster after a cancellation. This project investigates how a Java desktop application can keep these views consistent.
+
+The aim is to implement a local event reservation system that protects registration integrity and applies type-specific capacity and pricing rules.
+
+1. Model workshops, lectures and concerts using a common event abstraction.
+2. Persist users, speakers, events, ticket categories and bookings with relational constraints.
+3. Build role-specific workflows for registration, scheduling and reporting.
+4. Verify the rules using automated tests, a database upgrade rehearsal and a JavaFX walkthrough.
+
+The implementation combines object modelling, relational design, boundary testing and simulated database failures. The assignment and grading criteria come from *2026 OOP practice EN slides and notes*, slides 12–17, 25, 27–29 and 32–34.
+
+## 2. Implementation decisions
+
+### 2.1 Event types and pricing
+
+The event editor passes immutable details to `Event.Kind.create`. This factory selects the subtype in one place. A workshop accepts at most 30 seats, a lecture 300 and a concert 2,000. The constructor rejects invalid details before the repository receives them. A collection of Event instances can therefore drive the same table and booking form.
+
+The ticket selector calls `Event.price`. Standard tickets use the event price. Student tickets dispatch to the subtype's `studentPercent` method. For a workshop priced at 1,895 cents, the calculation is (1,895 × 80 + 50) divided by 100 using integer division, yielding 1,516 cents. Adding 50 implements half-up rounding. A lecture priced at 1,001 cents gives 501 cents at 50%. The maximum base price is 1,000,000 cents, so multiplication by 100 fits an int. Totals use long.
+
+The form converts decimal text through BigDecimal and intValueExact. SQLite stores both the offer and the confirmed ticket as INTEGER cents. A price change affects future reservations only. The report sums the agreed booking prices, including zero-value tickets in the attendance count.
+
+### 2.2 Responsibility and access control
+
+ReservationApp wires the concrete SQLite repository into ReservationService. The service depends on the Repository interface. For example, a test double could simulate an unavailable repository without starting JavaFX. The integration tests use real SQLite files to exercise foreign keys and transactions.
+
+Login verifies a salted PBKDF2 hash. Self-registration always creates a participant. The administrator can also register managers. The first name supplies the login. The revised forms ask for a password of at least eight characters and confirmation. Editing a surname leaves the existing password hash intact. The sidebar exposes the relevant actions, and the service checks administrator privileges or the manager’s category before writes to the schedule. The booking query restricts participants to their own rows. Cancellation checks ownership again. Public demo shortcuts make the project suitable for a classroom demonstration only.
+
+### 2.3 Preventing conflicting reservations
+
+The event list derives remaining seats from capacity minus the number of booking rows. SQL uses a left join so empty events still appear. A booking has a unique event and participant pair. A trigger checks the current row count at insertion, which protects the last seat even if the form still shows an old value. A second trigger rejects a capacity reduction below the number of bookings.
+
+A participant may also keep an old price on screen while a manager edits the schedule. The conditional INSERT checks event identity, price, type, time, title and venue in one statement. A mismatch produces an error and no ticket. The confirmation appears only after the insert returns a reference. Cancellation deletes the booking, releasing the seat without a separate counter update.
+
+### 2.4 Database changes and recovery
+
+Version zero covers both empty files and the original unversioned schema. The first migration creates missing tables, constraints and initial records. Version two adds lookup indexes. Version three introduces unique first-name logins and an event type assignment for managers. DemoData.populate runs only for installations predating version two. Existing events with a conflicting speaker or venue at the same time are left in place. The database refuses unsupported future versions.
+
+Initialization disables auto-commit and commits schema, sample rows and PRAGMA user_version together. On failure it explicitly rolls back and closes the connection. Prepared statements and result sets are scoped with try-with-resources. Ordinary edits use SQLite's single-statement transactions. The application uses one connection and serializes UI requests.
+
+### 2.5 Window lifecycle and validation
+
+Application.init performs database initialization on the JavaFX launcher thread. Application.start creates controls on the JavaFX application thread. The UI has no background listeners that update controls. Short local requests run synchronously, so unusually large datasets or slow storage may delay interaction. The close path uses JavaFX's default implicit exit and Application.stop closes the repository.
+
+Startup errors are logged and displayed through a standard alert independent of the custom stylesheet. Missing CSS falls back to default controls. The registration, speaker, event and ticket dialogs block their owner until closed. Invalid input consumes the submit action so the same form retains its values and shows a correction. Deletion and cancellation require a separate confirmation.
+
+## 3. Verification
+
+| Risk | Experiment | Expected and observed result |
+|---|---|---|
+| Incorrect polymorphic pricing | Price a 1,001-cent student ticket in each subtype | Workshop 801, lecture 501, concert 901 cents |
+| Inconsistent totals | Compare confirmed amounts before and after a price edit | Bookbinding retained €193.29 across 11 seats |
+| Overbooking | Submit two different participants using the same one-seat snapshot | Second insert rejected |
+| Stale quote | Change the event price between lookup and confirmation | No booking at the old price |
+| Unauthorized actions | Request another participant’s booking and attempt schedule changes | Restricted list and rejected actions |
+| Partial upgrade | Abort the first generated booking with a test trigger | Version 1 remained in place, no new events or accounts |
+| Repeated demo inserts | Cancel a sample ticket and reopen the database | Two of Sam’s three initial bookings remained |
+| Integrity on upgrade | Compare each original table with the upgraded copy using SQL EXCEPT and foreign_key_check | Every original row was retained and no foreign-key violations were found |
+
+A clean fixture contains 12 events, 11 speakers and 78 bookings with a combined ticket value of €1,389.69. Reserving a student seat for Printmaking studio adds exactly €20.00. The illustrated report then shows 79 seats and €1,409.69. The figures in an existing installation depend on its prior data.
+
+The JavaFX test first exposed a filter timing problem. Selecting **Seats available** before the control finished rendering left all 12 rows visible. A listener on the selected value now applies the predicate directly. The regression check expects 11 events because Wheel throwing is full.
+
+The [test sources](../src/test/java/io/github/asturis/ersystem/) separate database and domain checks from the optional desktop walkthrough. The [README](../README.md#verification) gives the commands to reproduce both runs.
+
+## Conclusions
+
+1. The event hierarchy centralizes shared validation and allows each subtype to price student tickets independently.
+2. Database constraints and a single booking record per seat keep availability and reported totals consistent after edits and cancellations.
+3. The three roles support scheduling, participant lookup, registration and reporting. Confirmation is local. The system does not verify student status or process payments.
+4. A forced migration failure verified rollback, and the UI regression test identified a filter issue that service-level tests could not detect.
+
+## Source code
+
+[Java source in this project](../src/main/java/io/github/asturis/ersystem/) · [Maven configuration](../pom.xml)
