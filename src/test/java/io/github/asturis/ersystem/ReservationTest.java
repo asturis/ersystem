@@ -27,7 +27,7 @@ class ReservationTest {
         Files.copy(shared.resolve("fixture.db"), temp.resolve("test.db"));
         url = "jdbc:sqlite:" + temp.resolve("test.db");
         db = new SqliteRepository(url);
-        service = new ReservationService(db);
+        service = new ReservationService(db, db, db);
     }
 
     @AfterEach void close() throws Exception { db.close(); }
@@ -71,7 +71,7 @@ class ReservationTest {
         assertThrows(IllegalStateException.class, () -> service.reserve(event, Event.Ticket.Standard));
         db.close();
         db = new SqliteRepository(url);
-        service = new ReservationService(db);
+        service = new ReservationService(db, db, db);
         admin();
         assertEquals(reference, service.bookings().getFirst().reference());
         assertEquals(2000, service.events().getFirst().data().revenue());
@@ -119,7 +119,7 @@ class ReservationTest {
         service.cancel(service.bookings().getFirst());
         db.close();
         db = new SqliteRepository(url);
-        service = new ReservationService(db);
+        service = new ReservationService(db, db, db);
         sam();
         assertEquals(2, service.bookings().size());
         try (var connection = DriverManager.getConnection(url);

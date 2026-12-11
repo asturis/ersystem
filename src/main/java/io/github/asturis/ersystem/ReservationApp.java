@@ -47,7 +47,7 @@ public final class ReservationApp extends Application {
             stage.setTitle("ERSystem  •  Event Reservation System");
             if (startupFailure != null)
                 throw new IllegalStateException("Could not open the database. " + startupFailure.getMessage(), startupFailure);
-            show(window, new ReservationService(repository));
+            show(window, new ReservationService(repository, repository, repository));
         } catch (Exception | LinkageError ex) {
             ex.printStackTrace();
             try {

@@ -26,18 +26,24 @@ record Booking(int id, User participant, Event event, Event.Ticket ticket, int c
     String reference() { return "ER-%05d".formatted(id); }
 }
 
-interface Repository {
+interface AccountRepository {
     User authenticate(String login, String password);
     List<User> accounts();
     // A null password on update preserves the existing hash.
     void save(User user, String password);
     void delete(User user);
+}
+
+interface ScheduleRepository {
     List<Speaker> speakers();
     void save(Speaker speaker);
     void delete(Speaker speaker);
     List<Event> events();
     void save(Event event);
     void delete(Event event);
+}
+
+interface BookingRepository {
     List<Booking> bookings(User viewer);
     int reserve(User participant, Event event, Event.Ticket ticket);
     void cancel(Booking booking);

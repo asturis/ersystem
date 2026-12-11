@@ -5,16 +5,22 @@ import java.util.List;
 import java.util.Locale;
 
 final class ReservationService {
-    private final Repository repository;
-    private User current;
+    private final AccountRepository users;
+    private final ScheduleRepository schedule;
+    private final BookingRepository reservations;
+    private volatile User current;
 
-    ReservationService(Repository repository) { this.repository = repository; }
+    ReservationService(AccountRepository users, ScheduleRepository schedule, BookingRepository reservations) {
+        this.users = users;
+        this.schedule = schedule;
+        this.reservations = reservations;
+    }
 
     User current() { return current; }
 
     void login(String login, String password) {
         current = null;
-        current = repository.authenticate(login.strip().toLowerCase(Locale.ROOT), password);
+        current = users.authenticate(login.strip().toLowerCase(Locale.ROOT), password);
         if (current == null) throw new ValidationException("Incorrect login or password.");
     }
 
@@ -36,11 +42,11 @@ final class ReservationService {
         boolean keepPassword = id != 0 && password.isEmpty();
         if (!keepPassword && (password.isBlank() || password.length() < 8))
             throw new ValidationException("Use a password of at least 8 characters.");
-        repository.save(new User(id, first + " " + last, email, first.toLowerCase(Locale.ROOT), false, scope),
+        users.save(new User(id, first + " " + last, email, first.toLowerCase(Locale.ROOT), false, scope),
                 keepPassword ? null : password);
     }
 
-    List<User> accounts() { requireAdmin(); return repository.accounts(); }
+    List<User> accounts() { requireAdmin(); return users.accounts(); }
 
     void manageAccount(int id, String first, String last, String email, Event.Kind scope, String password) {
         requireAdmin();
@@ -50,7 +56,7 @@ final class ReservationService {
 
     void delete(User account) {
         requireAdmin();
-        repository.delete(account);
+        users.delete(account);
     }
 
     private User signedIn() {
@@ -64,18 +70,18 @@ final class ReservationService {
 
     List<Event> events() {
         var user = signedIn();
-        return repository.events().stream().filter(e -> !user.staff() || user.manages(e.kind())).toList();
+        return schedule.events().stream().filter(e -> !user.staff() || user.manages(e.kind())).toList();
     }
 
-    List<Booking> bookings() { return repository.bookings(signedIn()); }
+    List<Booking> bookings() { return reservations.bookings(signedIn()); }
 
     List<Speaker> speakers() {
         if (!signedIn().staff()) throw new AccessDenied("Staff access required.");
-        return repository.speakers();
+        return schedule.speakers();
     }
 
-    void save(Speaker speaker) { requireAdmin(); repository.save(speaker); }
-    void delete(Speaker speaker) { requireAdmin(); repository.delete(speaker); }
+    void save(Speaker speaker) { requireAdmin(); schedule.save(speaker); }
+    void delete(Speaker speaker) { requireAdmin(); schedule.delete(speaker); }
 
     private void requireManaged(Event event) {
         if (!signedIn().manages(event.kind()) || event.data().id() != 0 && events().stream()
@@ -85,13 +91,13 @@ final class ReservationService {
 
     void delete(Event event) {
         requireManaged(event);
-        repository.delete(event);
+        schedule.delete(event);
     }
 
     void save(Event event) {
         requireManaged(event);
         checkUpcoming(event);
-        repository.save(event);
+        schedule.save(event);
     }
 
     private void checkUpcoming(Event event) {
@@ -103,13 +109,13 @@ final class ReservationService {
         if (signedIn().staff()) throw new AccessDenied("Use a participant account to book.");
         checkUpcoming(event);
         if (event.available() == 0) throw new ValidationException("This event is full.");
-        return "ER-%05d".formatted(repository.reserve(current, event, ticket));
+        return "ER-%05d".formatted(reservations.reserve(current, event, ticket));
     }
 
     void cancel(Booking booking) {
         var visible = bookings().stream().filter(b -> b.id() == booking.id()).findFirst()
                 .orElseThrow(() -> new AccessDenied("This booking is unavailable to you."));
         checkUpcoming(visible.event());
-        repository.cancel(visible);
+        reservations.cancel(visible);
     }
 }

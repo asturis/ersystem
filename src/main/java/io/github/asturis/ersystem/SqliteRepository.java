@@ -4,7 +4,7 @@ import java.sql.*;
 import java.time.*;
 import java.util.*;
 
-final class SqliteRepository implements Repository, AutoCloseable {
+final class SqliteRepository implements AccountRepository, ScheduleRepository, BookingRepository, AutoCloseable {
     private final Connection db;
 
     SqliteRepository(String url) throws SQLException {

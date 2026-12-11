@@ -19,7 +19,7 @@ class ScreenTest {
     @Test void walkthrough() throws Exception {
         var task = new FutureTask<Void>(() -> {
             try (var db = new SqliteRepository("jdbc:sqlite::memory:")) {
-                var service = new ReservationService(db);
+                var service = new ReservationService(db, db, db);
                 stage = new Stage();
                 new ReservationApp().show(stage, service);
                 snapshot("login");
