@@ -22,7 +22,11 @@ final class Passwords {
     private static byte[] hash(String password, byte[] salt) {
         try {
             var spec = new PBEKeySpec(password.toCharArray(), salt, 600_000, 256);
-            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+            try {
+                return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+            } finally {
+                spec.clearPassword();
+            }
         } catch (GeneralSecurityException ex) {
             throw new IllegalStateException("Password hashing unavailable.", ex);
         }
