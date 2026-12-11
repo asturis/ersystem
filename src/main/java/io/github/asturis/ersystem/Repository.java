@@ -5,7 +5,7 @@ import java.util.List;
 record Speaker(int id, String name) {
     Speaker {
         name = name.strip();
-        if (name.isBlank()) throw new IllegalArgumentException("Enter a speaker or performer name.");
+        if (name.isBlank()) throw new ValidationException("Enter a speaker or performer name.");
     }
 
     @Override public String toString() { return name; }

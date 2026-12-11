@@ -15,7 +15,7 @@ final class ReservationService {
     void login(String login, String password) {
         current = null;
         current = repository.authenticate(login.strip().toLowerCase(Locale.ROOT), password);
-        if (current == null) throw new IllegalArgumentException("Incorrect login or password.");
+        if (current == null) throw new ValidationException("Incorrect login or password.");
     }
 
     void logout() { current = null; }
@@ -30,12 +30,12 @@ final class ReservationService {
         email = email.strip().toLowerCase(Locale.ROOT);
         if (!first.matches("[\\p{L}\\p{M}'’-]+") || !last.matches("[\\p{L}\\p{M} '’-]+")
                 || !first.matches(".*\\p{L}.*") || !last.matches(".*\\p{L}.*"))
-            throw new IllegalArgumentException("Enter a first name and a last name using letters.");
+            throw new ValidationException("Enter a first name and a last name using letters.");
         if (!email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))
-            throw new IllegalArgumentException("Enter a valid email address.");
+            throw new ValidationException("Enter a valid email address.");
         boolean keepPassword = id != 0 && password.isEmpty();
         if (!keepPassword && (password.isBlank() || password.length() < 8))
-            throw new IllegalArgumentException("Use a password of at least 8 characters.");
+            throw new ValidationException("Use a password of at least 8 characters.");
         repository.save(new User(id, first + " " + last, email, first.toLowerCase(Locale.ROOT), false, scope),
                 keepPassword ? null : password);
     }
@@ -44,7 +44,7 @@ final class ReservationService {
 
     void manageAccount(int id, String first, String last, String email, Event.Kind scope, String password) {
         requireAdmin();
-        if (id == current.id()) throw new IllegalStateException("The administrator account is protected.");
+        if (id == current.id()) throw new AccessDenied("The administrator account is protected.");
         saveAccount(id, first, last, email, scope, password);
     }
 
@@ -54,12 +54,12 @@ final class ReservationService {
     }
 
     private User signedIn() {
-        if (current == null) throw new IllegalStateException("Sign in first.");
+        if (current == null) throw new AccessDenied("Sign in first.");
         return current;
     }
 
     private void requireAdmin() {
-        if (!signedIn().administrator()) throw new IllegalStateException("Administrator access required.");
+        if (!signedIn().administrator()) throw new AccessDenied("Administrator access required.");
     }
 
     List<Event> events() {
@@ -70,7 +70,7 @@ final class ReservationService {
     List<Booking> bookings() { return repository.bookings(signedIn()); }
 
     List<Speaker> speakers() {
-        if (!signedIn().staff()) throw new IllegalStateException("Staff access required.");
+        if (!signedIn().staff()) throw new AccessDenied("Staff access required.");
         return repository.speakers();
     }
 
@@ -80,7 +80,7 @@ final class ReservationService {
     private void requireManaged(Event event) {
         if (!signedIn().manages(event.kind()) || event.data().id() != 0 && events().stream()
                 .noneMatch(e -> e.data().id() == event.data().id()))
-            throw new IllegalStateException("You cannot manage this event.");
+            throw new AccessDenied("You cannot manage this event.");
     }
 
     void delete(Event event) {
@@ -96,19 +96,19 @@ final class ReservationService {
 
     private void checkUpcoming(Event event) {
         if (!event.data().start().isAfter(LocalDateTime.now()))
-            throw new IllegalArgumentException("The event must start in the future.");
+            throw new ValidationException("The event must start in the future.");
     }
 
     String reserve(Event event, Event.Ticket ticket) {
-        if (signedIn().staff()) throw new IllegalStateException("Use a participant account to book.");
+        if (signedIn().staff()) throw new AccessDenied("Use a participant account to book.");
         checkUpcoming(event);
-        if (event.available() == 0) throw new IllegalArgumentException("This event is full.");
+        if (event.available() == 0) throw new ValidationException("This event is full.");
         return "ER-%05d".formatted(repository.reserve(current, event, ticket));
     }
 
     void cancel(Booking booking) {
         var visible = bookings().stream().filter(b -> b.id() == booking.id()).findFirst()
-                .orElseThrow(() -> new IllegalStateException("This booking is unavailable to you."));
+                .orElseThrow(() -> new AccessDenied("This booking is unavailable to you."));
         checkUpcoming(visible.event());
         repository.cancel(visible);
     }

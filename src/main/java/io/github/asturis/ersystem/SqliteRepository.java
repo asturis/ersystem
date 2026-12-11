@@ -15,7 +15,7 @@ final class SqliteRepository implements Repository, AutoCloseable {
             migrate();
             db.commit();
             db.setAutoCommit(true);
-        } catch (SQLException | RuntimeException ex) {
+        } catch (SQLException | RuntimeException | Error ex) {
             try {
                 if (!db.getAutoCommit()) db.rollback();
             } catch (SQLException failure) {
@@ -28,7 +28,7 @@ final class SqliteRepository implements Repository, AutoCloseable {
 
     private void migrate() {
         int version = query("PRAGMA user_version", r -> r.getInt(1)).getFirst();
-        if (version > 3) throw new IllegalStateException("This database requires a newer ERSystem release.");
+        if (version > 3) throw new Conflict("This database requires a newer ERSystem release.");
         // Version zero includes the original unversioned installation.
         if (version < 1) {
             createSchema();
@@ -146,19 +146,22 @@ final class SqliteRepository implements Repository, AutoCloseable {
             statement.execute();
             return statement.getUpdateCount();
         } catch (SQLException ex) {
-            String detail = ex.getMessage();
-            String message = switch (detail) {
-                case String s when s.contains("users.login") -> "That first name is already used as a login.";
-                case String s when s.contains("users.email") -> "This email is already registered.";
-                case String s when s.contains("speakers.name") -> "This speaker already exists.";
-                case String s when s.contains("bookings.event_id") -> "You already reserved this event.";
-                case String s when s.contains("event full") -> "This event is full.";
-                case String s when s.contains("below bookings") -> "Capacity is below the booking count.";
-                case String s when s.contains("FOREIGN KEY") -> "Another record depends on this item.";
-                case String s when s.contains("UNIQUE") -> "Speaker or venue already scheduled at that time.";
-                default -> "Unable to save changes. Check database access.";
-            };
-            throw new IllegalStateException(message, ex);
+            if (ex instanceof SQLiteException sqlite) {
+                switch (sqlite.getResultCode()) {
+                    case SQLITE_CONSTRAINT_FOREIGNKEY ->
+                        throw new Conflict("A linked record is missing or still in use.", ex);
+                    case SQLITE_CONSTRAINT_UNIQUE ->
+                        throw new Conflict("This entry already exists. Refresh and check your input.", ex);
+                    case SQLITE_CONSTRAINT_TRIGGER ->
+                        throw new Conflict("The schedule or seat count conflicts with another record.", ex);
+                    case SQLITE_CONSTRAINT_CHECK, SQLITE_CONSTRAINT_NOTNULL ->
+                        throw new Conflict("Check the required fields and allowed values.", ex);
+                    case SQLITE_BUSY, SQLITE_LOCKED ->
+                        throw new StorageException("Database busy. Please retry.", ex);
+                    default -> { }
+                }
+            }
+            throw new StorageException("Unable to save changes. Check database access.", ex);
         }
     }
 
@@ -170,7 +173,7 @@ final class SqliteRepository implements Repository, AutoCloseable {
             while (rows.next()) results.add(mapper.read(rows));
             return results;
         } catch (SQLException ex) {
-            throw new IllegalStateException("Could not read the database.", ex);
+            throw new StorageException("Could not read the database.", ex);
         }
     }
 
@@ -202,13 +205,13 @@ final class SqliteRepository implements Repository, AutoCloseable {
                   (SELECT 1 FROM bookings WHERE participant=users.id))
                 """, user.name(), user.email(), user.login(),
                     password == null ? null : Passwords.encode(password), scope, user.id(), scope);
-            if (rows != 1) throw new IllegalStateException("Only accounts without bookings can become managers.");
+            if (rows != 1) throw new Conflict("Only accounts without bookings can become managers.");
         }
     }
 
     @Override public void delete(User user) {
         if (update("DELETE FROM users WHERE id=? AND organizer=0", user.id()) != 1)
-            throw new IllegalStateException("The administrator account is protected.");
+            throw new Conflict("The administrator account is protected.");
     }
 
     @Override public List<Speaker> speakers() {
@@ -269,13 +272,13 @@ final class SqliteRepository implements Repository, AutoCloseable {
             SELECT ?,id,?,? FROM events WHERE id=? AND cents=? AND kind=? AND start=? AND title=? AND venue=?
             """, participant.id(), ticket.name(), event.price(ticket), d.id(), d.cents(), event.kind().name(),
                 d.start().toString(), d.title(), d.venue());
-        if (inserted != 1) throw new IllegalStateException("Event changed. Reopen Events to check the details.");
+        if (inserted != 1) throw new Conflict("Event changed. Reopen Events to check the details.");
         return query("SELECT last_insert_rowid()", r -> r.getInt(1)).getFirst();
     }
 
     @Override public void cancel(Booking booking) {
         if (update("DELETE FROM bookings WHERE id=? AND participant=?", booking.id(), booking.participant().id()) != 1)
-            throw new IllegalStateException("This reservation is no longer available.");
+            throw new Conflict("This reservation is no longer available.");
     }
 
     @Override public void close() throws SQLException { db.close(); }
