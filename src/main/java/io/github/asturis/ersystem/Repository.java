@@ -27,6 +27,10 @@ record Booking(int id, User participant, Event event, Event.Ticket ticket, int c
 }
 
 interface AccountRepository {
+    boolean needsAdmin();
+    void createAdmin(String email, String password);
+    void changePassword(int id, String password);
+    User findUser(int id);
     User authenticate(String login, String password);
     List<User> accounts();
     // A null password on update preserves the existing hash.

@@ -216,7 +216,7 @@ class ReservationTest {
         admin();
         service.manageAccount(0, "Lan", "Ward", "lan@example.com", Event.Kind.Concert, "ChosenPass!");
         var account = service.accounts().stream().filter(u -> "lan".equals(u.login())).findFirst().orElseThrow();
-        assertThrows(IllegalStateException.class, () -> service.register("LAN", "Other", "other@example.com", "OtherPass!"));
+        assertEquals("lan2", service.register("LAN", "Other", "other@example.com", "OtherPass!"));
         assertThrows(IllegalStateException.class, () -> service.delete(service.current()));
         assertThrows(IllegalArgumentException.class, () -> service.login("Lan", "Ward"));
         service.login("Lan", "ChosenPass!");
@@ -234,5 +234,13 @@ class ReservationTest {
         admin();
         service.delete(account);
         assertThrows(IllegalArgumentException.class, () -> service.login("Lan", "ChangedPass!"));
+    }
+    @Test void duplicateNamesAreStableAndEmailsUnique() {
+        assertEquals("sam2", service.register("SAM", "Smith", "s@example.com", "ChosenPass!"));
+        assertThrows(Conflict.class, () -> service.register("Sam", "Hart", "S@example.com", "OtherPass!"));
+        service.login("Sam2", "ChosenPass!");
+        var user = service.current();
+        admin();
+        assertEquals("sam2", service.manageAccount(user.id(), "Sam", "Smith", user.email(), null, ""));
     }
 }

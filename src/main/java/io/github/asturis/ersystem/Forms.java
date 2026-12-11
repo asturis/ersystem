@@ -70,7 +70,7 @@ final class Forms {
         var confirmation = new PasswordField();
         password.setPromptText(old == null ? "At least 8 characters" : "Leave blank to keep current password");
         confirmation.setPromptText("Repeat password");
-        var hint = new Label("The first name is the login and must be unique.");
+        var hint = new Label("Your login starts with your first name. A number is added if needed.");
         hint.setWrapText(true);
         hint.getStyleClass().add("muted");
         form(publicForm ? "Participant account" : old == null ? "Add account" : "Edit account",
@@ -78,8 +78,8 @@ final class Forms {
             if (!password.getText().equals(confirmation.getText()))
                 throw new IllegalArgumentException("The passwords don’t match. Please try again.");
             if (publicForm) {
-                service.register(first.getText(), last.getText(), email.getText(), password.getText());
-                registered.accept(first.getText().strip());
+                String assigned = service.register(first.getText(), last.getText(), email.getText(), password.getText());
+                registered.accept(assigned);
             } else {
                 int index = access.getSelectionModel().getSelectedIndex();
                 service.manageAccount(old == null ? 0 : old.id(), first.getText(), last.getText(), email.getText(),

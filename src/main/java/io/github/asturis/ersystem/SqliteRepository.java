@@ -183,6 +183,28 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
                 row.getBoolean("organizer"), scope == null ? null : Event.Kind.valueOf(scope));
     }
 
+    @Override public boolean needsAdmin() {
+        return query("SELECT 1 FROM users WHERE organizer=1 LIMIT 1", row -> true).isEmpty();
+    }
+
+    @Override public void createAdmin(String email, String password) {
+        if (update("""
+                INSERT INTO users(name,email,password_hash,organizer)
+                SELECT 'Administrator',?,?,1 WHERE NOT EXISTS (SELECT 1 FROM users WHERE organizer=1)
+                """, email, Passwords.encode(password)) != 1)
+            throw new AccessDenied("An administrator already exists. Sign in instead.");
+    }
+
+    @Override public void changePassword(int id, String password) {
+        if (update("UPDATE users SET password_hash=? WHERE id=?", Passwords.encode(password), id) != 1)
+            throw new Conflict("This account no longer exists.");
+    }
+
+    @Override public User findUser(int id) {
+        return query("SELECT id,name,email,login,organizer,scope FROM users WHERE id=?", this::user, id)
+                .stream().findFirst().orElse(null);
+    }
+
     @Override public User authenticate(String login, String password) {
         return query("SELECT * FROM users WHERE coalesce(login,email)=?", r ->
                 Passwords.matches(password, r.getString("password_hash")) ? user(r) : null, login)
@@ -194,6 +216,8 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
     }
 
     @Override public void save(User user, String password) {
+        if (!query("SELECT 1 FROM users WHERE email=? AND id<>?", r -> true, user.email(), user.id()).isEmpty())
+            throw new Conflict("This email is already registered.");
         String scope = user.scope() == null ? null : user.scope().name();
         if (user.id() == 0) {
             update("INSERT INTO users(name,email,login,password_hash,scope,organizer) VALUES(?,?,?,?,?,0)",
@@ -219,6 +243,8 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
     }
 
     @Override public void save(Speaker speaker) {
+        if (!query("SELECT 1 FROM speakers WHERE name=? AND id<>?", r -> true, speaker.name(), speaker.id()).isEmpty())
+            throw new Conflict("A speaker with this name already exists.");
         if (speaker.id() == 0) update("INSERT INTO speakers(name) VALUES(?)", speaker.name());
         else update("UPDATE speakers SET name=? WHERE id=?", speaker.name(), speaker.id());
     }
