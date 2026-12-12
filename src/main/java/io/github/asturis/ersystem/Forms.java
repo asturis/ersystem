@@ -8,21 +8,25 @@ import javafx.stage.Stage;
 import java.math.BigDecimal;
 import java.time.*;
 import java.time.format.DateTimeParseException;
-import java.util.function.Consumer;
+import java.util.function.*;
+import java.util.concurrent.Callable;
 
 final class Forms {
     private final Stage stage;
     private final ReservationService service;
     private final Runnable refresh;
 
-    Forms(Stage stage, ReservationService service, Runnable refresh) {
+    private final FxJobs jobs;
+
+    Forms(Stage stage, ReservationService service, FxJobs jobs, Runnable refresh) {
+        this.jobs = jobs;
         this.stage = stage;
         this.service = service;
         this.refresh = refresh;
     }
 
-    private void form(String title, String action, Runnable save, Node... fields) {
-        Dialog<Void> dialog = Dialogs.create(stage, title);
+    private void form(String title, String action, Supplier<Callable<String>> prepare, Consumer<String> success, Node... fields) {
+        Dialog<ButtonType> dialog = Dialogs.create(stage, title);
         var pane = dialog.getDialogPane();
         var error = new Label();
         error.getStyleClass().add("error");
@@ -37,20 +41,25 @@ final class Forms {
         pane.getButtonTypes().addAll(ButtonType.CANCEL, submit);
         var button = (Button) pane.lookupButton(submit);
         button.getStyleClass().add("primary");
+        Consumer<String> fail = message -> {
+            error.setText(message);
+            pane.getScene().getWindow().sizeToScene();
+        };
+        dialog.setOnCloseRequest(e -> { if (jobs.busy()) e.consume(); });
         button.addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
+            e.consume();
             try {
-                save.run();
-            } catch (NumberFormatException | ArithmeticException | DateTimeParseException ex) {
-                error.setText("Check the date, HH:mm time, whole seats and price (e.g. 12.50).");
-                e.consume();
+                // Capture all control values before handing work to the storage thread.
+                jobs.submit(pane, prepare.get(), result -> {
+                    dialog.setResult(submit);
+                    success.accept(result);
+                    refresh.run();
+                }, fail);
             } catch (RuntimeException ex) {
-                error.setText(ex.getMessage());
-                e.consume();
+                fail.accept(Dialogs.explain(ex));
             }
-            if (e.isConsumed()) dialog.getDialogPane().getScene().getWindow().sizeToScene();
         });
-        dialog.showAndWait();
-        refresh.run();
+        dialog.show();
     }
 
     void account(User old, Consumer<String> registered) {
@@ -76,28 +85,54 @@ final class Forms {
         form(publicForm ? "Participant account" : old == null ? "Add account" : "Edit account",
                 old == null ? "Create account" : "Save account", () -> {
             if (!password.getText().equals(confirmation.getText()))
-                throw new IllegalArgumentException("The passwords don’t match. Please try again.");
-            if (publicForm) {
-                String assigned = service.register(first.getText(), last.getText(), email.getText(), password.getText());
-                registered.accept(assigned);
-            } else {
-                int index = access.getSelectionModel().getSelectedIndex();
-                service.manageAccount(old == null ? 0 : old.id(), first.getText(), last.getText(), email.getText(),
-                        index == 0 ? null : Event.Kind.values()[index - 1], password.getText());
-            }
-        }, new Label("First name"), first, new Label("Last name"), last, new Label("Email"), email, permissions,
+                throw new ValidationException("The passwords don’t match. Please try again.");
+            String given = first.getText(), family = last.getText(), address = email.getText(), secret = password.getText();
+            int index = access.getSelectionModel().getSelectedIndex();
+            var scope = index == 0 ? null : Event.Kind.values()[index - 1];
+            return () -> publicForm ? service.register(given, family, address, secret)
+                    : service.manageAccount(old == null ? 0 : old.id(), given, family, address, scope, secret);
+        }, publicForm ? registered : ignored -> {}, new Label("First name"), first, new Label("Last name"), last, new Label("Email"), email, permissions,
                 new Label(old == null ? "Password" : "New password (optional)"), password,
                 new Label("Confirm password"), confirmation, hint);
+    }
+
+    void changePassword() {
+        var previous = new PasswordField();
+        var replacement = new PasswordField();
+        var confirm = new PasswordField();
+        form("Change password", "Save password", () -> {
+            String old = previous.getText(), next = replacement.getText();
+            if (!next.equals(confirm.getText()))
+                throw new ValidationException("The new passwords don’t match.");
+            return () -> { service.changePassword(old, next); return null; };
+        }, ignored -> Dialogs.message(stage, "Password updated", "Use your new password at the next sign-in.", false),
+                new Label("Current password"), previous, new Label("New password · at least 8 characters"), replacement,
+                new Label("Repeat new password"), confirm);
     }
 
     void speaker(Speaker old) {
         var name = new TextField(old == null ? "" : old.name());
         form(old == null ? "Add speaker" : "Edit speaker", "Save speaker",
-                () -> service.save(new Speaker(old == null ? 0 : old.id(), name.getText())),
+                ()-> {
+                    var speaker = new Speaker(old == null ? 0 : old.id(), name.getText());
+                    return () -> { service.save(speaker); return null; };
+                }, ignored -> {},
                 new Label("Speaker or performer"), name);
     }
 
     void event(Event old) {
+        jobs.run(service::speakers, people -> eventEditor(old, people));
+    }
+
+    private int whole(String field, TextField input) {
+        try {
+            return Integer.parseInt(input.getText().strip());
+        } catch (NumberFormatException ex) {
+            throw new ValidationException(field + " must be a whole number.");
+        }
+    }
+
+    private void eventEditor(Event old, java.util.List<Speaker> people) {
         Event.Details d = old == null ? null : old.data();
         var title = new TextField(d == null ? "" : d.title());
         var venue = new TextField(d == null ? "" : d.venue());
@@ -111,22 +146,37 @@ final class Forms {
         else kind.getItems().add(service.current().scope());
         kind.setValue(old == null ? kind.getItems().getFirst() : old.kind());
         var speaker = new ComboBox<Speaker>();
-        speaker.getItems().setAll(service.speakers());
+        speaker.getItems().setAll(people);
         speaker.setPromptText("Select speaker");
         if (d != null) speaker.setValue(d.speaker());
         var seats = new TextField(d == null ? "20" : String.valueOf(d.capacity()));
         var price = new TextField(d == null ? "0.00" : BigDecimal.valueOf(d.cents(), 2).toPlainString());
+        var duration = new TextField(d == null ? "60" : String.valueOf(d.minutes()));
+        var capacity = new Label();
+        capacity.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
+                () -> "Capacity (max " + kind.getValue().limit + ")", kind.valueProperty()));
         form(d == null ? "Add event" : "Edit event", "Save event", () -> {
-            if (day.getValue() == null || !time.getText().matches("[0-9]{2}:[0-9]{2}"))
-                throw new IllegalArgumentException("Select a date and enter time as HH:mm.");
-            var start = day.getValue().atTime(LocalTime.parse(time.getText()));
-            int cents = new BigDecimal(price.getText().strip().replace(',', '.')).movePointRight(2).intValueExact();
-            service.save(kind.getValue().create(new Event.Details(d == null ? 0 : d.id(),
-                    title.getText(), venue.getText(), start, speaker.getValue(), Integer.parseInt(seats.getText()),
-                    cents, d == null ? 0 : d.booked(), d == null ? 0 : d.revenue())));
-        }, new Label("Event title"), title, new Label("Type and speaker"), new HBox(10, kind, speaker),
+            if (day.getValue() == null) throw new ValidationException("Select the event date.");
+            LocalTime clock;
+            try {
+                clock = LocalTime.parse(time.getText().strip(), java.time.format.DateTimeFormatter
+                        .ofPattern("HH:mm").withResolverStyle(java.time.format.ResolverStyle.STRICT));
+            } catch (DateTimeParseException ex) {
+                throw new ValidationException("Enter a time from 00:00 to 23:59.");
+            }
+            String amount = price.getText().strip().replace(',', '.');
+            if (!amount.matches("[0-9]{1,5}([.][0-9]{1,2})?"))
+                throw new ValidationException("Enter a price in euros with up to two decimals.");
+            int cents = new BigDecimal(amount).movePointRight(2).intValueExact();
+            var event = kind.getValue().create(new Event.Details(d == null ? 0 : d.id(),
+                    title.getText(), venue.getText(), day.getValue().atTime(clock), speaker.getValue(),
+                    whole("Capacity", seats), cents, d == null ? 0 : d.booked(), d == null ? 0 : d.revenue(),
+                    whole("Duration", duration)));
+            return () -> { service.save(event); return null; };
+        }, ignored -> {}, new Label("Event title"), title, new Label("Type and speaker"), new HBox(10, kind, speaker),
                 new Label("Venue"), venue, new Label("Local date and time (HH:mm)"), new HBox(10, day, time),
-                new Label("Capacity  ·  Workshop 30, lecture 300, concert 2,000"), seats, new Label("Standard price in euros"), price);
+                new Label("Duration in minutes"), duration,
+                new HBox(10, new VBox(6, capacity, seats), new VBox(6, new Label("Price in euros"), price)));
     }
 
     void reserve(Event event) {
@@ -138,10 +188,12 @@ final class Forms {
         ticket.valueProperty().addListener((o, previous, selected) -> total.setText(Event.money(event.price(selected))));
         var d = event.data();
         form("Reserve a seat", "Confirm reservation", () -> {
-            String ref = service.reserve(event, ticket.getValue());
+            var selected = ticket.getValue();
+            return () -> service.reserve(event, selected);
+        }, ref -> {
             Dialogs.message(stage, "Reservation confirmed  ·  " + ref,
                     d.title() + "  ·  " + total.getText() + "\nFind your ticket in My bookings.", false);
-        }, new Label(d.title() + "   /   " + d.speaker()), new Label(d.venue() + "  ·  " + ReservationApp.DATE.format(d.start())),
+        }, new Label(d.title() + "   /   " + d.speaker()), new Label(d.venue() + "  ·  " + TableViews.when(event)),
                 new Label("Ticket type"), ticket, total);
     }
 }

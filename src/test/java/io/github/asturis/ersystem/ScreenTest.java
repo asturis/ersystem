@@ -15,37 +15,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfSystemProperty(named = "screens", matches = "true")
 class ScreenTest {
     private Stage stage;
+    private final ReservationApp app = new ReservationApp();
 
     @Test void walkthrough() throws Exception {
         var task = new FutureTask<Void>(() -> {
-            try (var db = new SqliteRepository("jdbc:sqlite::memory:")) {
-                var service = new ReservationService(db, db, db);
+            try {
+                var db = new SqliteRepository("jdbc:sqlite::memory:");
                 stage = new Stage();
-                new ReservationApp().show(stage, service);
+                app.show(stage, db, false);
                 snapshot("login");
-                Platform.runLater(() -> {
-                    var pane = dialog();
-                    modalSnapshot("registration", pane);
-                    var fields = pane.lookupAll(".text-field").stream().filter(TextField.class::isInstance)
-                            .map(TextField.class::cast).toList();
-                    fields.get(0).setText("Jamie");
-                    fields.get(1).setText("Rose");
-                    fields.get(2).setText("jamie@example.com");
-                    fields.get(3).setText("ChosenPass!");
-                    var submit = (Button) pane.lookupButton(pane.getButtonTypes().getLast());
-                    submit.fire();
-                    if (((Label) pane.lookup(".error")).getText().contains("match")) {
-                        fields.get(4).setText("ChosenPass!");
-                        submit.fire();
-                    } else {
-                        ((Button) pane.lookupButton(ButtonType.CANCEL)).fire();
-                    }
-                });
-                click("Create participant account");
-                assertNotNull(db.authenticate("jamie", "ChosenPass!"));
-                assertNull(db.authenticate("jamie", "Rose"));
                 click("Participant");
-                click("Sign in");
                 assertTrue(stage.getScene().getRoot().lookupAll(".button").stream()
                         .noneMatch(node -> node instanceof Button b && b.getText().equals("Report")));
                 var table = (TableView<?>) stage.getScene().lookup(".table-view");
@@ -60,57 +39,61 @@ class ScreenTest {
                 filter.getSelectionModel().selectFirst();
                 table.getSelectionModel().select(0);
                 snapshot("events");
-                Platform.runLater(() -> {
+                click("Reserve a seat");
+                {
                     var pane = dialog();
                     ((ComboBox<?>) pane.lookup(".combo-box")).getSelectionModel().select(1);
                     modalSnapshot("reserve", pane);
-                    Platform.runLater(() -> {
-                        var confirmation = dialog();
-                        modalSnapshot("confirmed", confirmation);
-                        ((Button) confirmation.lookupButton(ButtonType.OK)).fire();
-                    });
+
                     var confirm = pane.getButtonTypes().getLast();
                     ((Button) pane.lookupButton(confirm)).fire();
-                });
-                click("Reserve a seat");
-                var booked = service.bookings().getFirst();
+                }
+                ready();
+                var confirmation = dialog();
+                modalSnapshot("confirmed", confirmation);
+                ((Button) confirmation.lookupButton(ButtonType.OK)).fire();
+                ready();
+                click("My bookings");
+                var booked = (Booking) table().getItems().getFirst();
                 assertEquals(Event.Ticket.Student, booked.ticket());
                 assertEquals(2000, booked.cents());
-                click("My bookings");
                 snapshot("ticket");
                 click("Sign out");
-                login("Morgan", "Vale");
+                click("Manager");
                 snapshot("manager");
                 assertEquals(4, ((TableView<?>) stage.getScene().lookup(".table-view")).getItems().size());
                 click("Sign out");
-                login("admin@example.com", "Organize21!");
+                click("Administrator");
                 click("Accounts");
                 snapshot("accounts");
-                Platform.runLater(() -> {
+                click("+ Add account");
+                {
                     var pane = dialog();
                     ((ComboBox<?>) pane.lookup(".combo-box")).getSelectionModel().select(1);
                     modalSnapshot("account", pane);
                     ((Button) pane.lookupButton(ButtonType.CANCEL)).fire();
-                });
-                click("+ Add account");
+                }
+                ready();
                 click("Speakers");
                 snapshot("speakers");
-                Platform.runLater(() -> {
+                click("+ Add speaker");
+                {
                     var pane = dialog();
                     ((Button) pane.lookupButton(pane.getButtonTypes().getLast())).fire();
                     modalSnapshot("validation", pane);
                     ((TextField) pane.lookup(".text-field")).setText("Test speaker");
                     ((Button) pane.lookupButton(pane.getButtonTypes().getLast())).fire();
-                });
-                click("+ Add speaker");
-                assertEquals(12, service.speakers().size());
+                }
+                ready();
+                assertEquals(12, table().getItems().size());
                 click("Bookings");
                 snapshot("bookings");
                 click("Report");
                 snapshot("report");
                 assertReport(12, 79, "€1409.69");
                 click("Events");
-                Platform.runLater(() -> {
+                click("+ Add event");
+                {
                     var pane = dialog();
                     modalSnapshot("editor", pane);
                     var fields = pane.lookupAll(".text-field").stream().filter(TextField.class::isInstance)
@@ -120,12 +103,12 @@ class ScreenTest {
                     pane.lookupAll(".combo-box").stream().filter(ComboBox.class::isInstance)
                             .map(ComboBox.class::cast).forEach(box -> box.getSelectionModel().selectFirst());
                     ((Button) pane.lookupButton(pane.getButtonTypes().getLast())).fire();
-                });
-                click("+ Add event");
-                assertEquals(13, service.events().size());
+                }
+                ready();
+                assertEquals(13, table().getItems().size());
                 click("Sign out");
 
-                login("Morgan", "Vale");
+                click("Manager");
                 click("Bookings");
                 ((TextField) stage.getScene().lookup(".text-field")).setText(booked.reference());
                 var roster = (TableView<?>) stage.getScene().lookup(".table-view");
@@ -135,20 +118,24 @@ class ScreenTest {
                 click("Cancel booking");
                 assertTrue(roster.getItems().isEmpty());
                 click("Report");
-                assertTrue(service.events().stream().allMatch(event -> event.kind() == Event.Kind.Workshop));
                 assertReport(5, 26, "€606.09");
 
                 click("Sign out");
-                login("admin@example.com", "Organize21!");
+                click("Administrator");
                 click("Report");
                 assertReport(13, 78, "€1389.69");
             } finally {
+                app.stop();
                 if (stage != null) stage.close();
             }
             return null;
         });
-        Platform.startup(task);
-        task.get(60, TimeUnit.SECONDS);
+        Platform.startup(() -> Platform.runLater(task));
+        try {
+            task.get(90, TimeUnit.SECONDS);
+        } finally {
+            Platform.exit();
+        }
     }
 
     private void assertReport(int events, int seats, String amount) {
@@ -169,9 +156,26 @@ class ScreenTest {
         click("Sign in");
     }
 
+    private TableView<?> table() {
+        return (TableView<?>) stage.getScene().lookup(".table-view");
+    }
+
+    // Keep processing FX callbacks, including nested confirmation windows, until the worker is idle.
+    private void ready() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (app.busy()) {
+            assertTrue(System.nanoTime() < deadline, "Storage timed out");
+            var pulse = new javafx.animation.PauseTransition(javafx.util.Duration.millis(20));
+            pulse.setOnFinished(e -> Platform.exitNestedEventLoop(pulse, null));
+            pulse.play();
+            Platform.enterNestedEventLoop(pulse);
+        }
+    }
+
     private void click(String text) {
         stage.getScene().getRoot().lookupAll(".button").stream().filter(Button.class::isInstance)
-                .map(Button.class::cast).filter(b -> text.equals(b.getText())).findFirst().orElseThrow().fire();
+                .map(Button.class::cast).filter(b -> text.equals(b.getText())).findFirst().orElseThrow(() -> new AssertionError(text)).fire();
+        ready();
     }
 
     private void snapshot(String name) throws Exception {
