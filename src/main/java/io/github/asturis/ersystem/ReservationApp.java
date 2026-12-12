@@ -11,6 +11,8 @@ import java.sql.SQLException;
 
 public final class ReservationApp extends Application {
     private SqliteRepository localDb;
+    private SqliteRepository demoDb;
+    private final DemoData.Keys keys = DemoData.Keys.generate();
     private ReservationService local;
     private Throwable startupFailure;
     private Stage stage;
@@ -73,11 +75,12 @@ public final class ReservationApp extends Application {
 
     private void demo(User.Role role) {
         jobs.run(() -> {
-            var session = local;
+            if (demoDb == null) demoDb = new SqliteRepository("jdbc:sqlite::memory:", keys);
+            var session = new ReservationService(demoDb, demoDb, demoDb);
             switch (role) {
-                case Administrator -> session.login("admin@example.com", "Organize21!");
-                case Manager -> session.login("Morgan", "Vale");
-                case Participant -> session.login("Sam", "Lee");
+                case Administrator -> session.login("admin@example.com", keys.admin());
+                case Manager -> session.login("Morgan", keys.manager());
+                case Participant -> session.login("Sam", keys.participant());
             }
             return session;
         }, this::workspace);
@@ -97,7 +100,8 @@ public final class ReservationApp extends Application {
     }
 
     private void closeDatabases() {
-        try (var primary = localDb) {
+        try (var primary = localDb; var samples = demoDb) {
+            // Closing both resources also handles a failure in one close operation.
         } catch (SQLException ex) {
             ex.printStackTrace();
         }

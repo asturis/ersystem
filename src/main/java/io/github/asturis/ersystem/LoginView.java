@@ -78,7 +78,7 @@ final class LoginView {
             });
             demos.getChildren().add(shortcut);
         }
-        card.getChildren().addAll(new Separator(), label("Demo accounts", "muted"), demos);
+        card.getChildren().addAll(new Separator(), label("Try a demo · separate from local data", "muted"), demos);
         card.setAlignment(Pos.CENTER_LEFT);
         card.setMaxSize(460, Region.USE_PREF_SIZE);
         card.getStyleClass().add("card");

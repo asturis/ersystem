@@ -22,8 +22,39 @@ class ScreenTest {
             try {
                 var db = new SqliteRepository("jdbc:sqlite::memory:");
                 stage = new Stage();
-                app.show(stage, db, false);
+                app.show(stage, db, true);
+                snapshot("setup");
+                ((TextField) stage.getScene().lookup(".text-field")).setText("owner@example.com");
+                stage.getScene().getRoot().lookupAll(".password-field")
+                        .forEach(n -> ((PasswordField) n).setText("OwnerPass!"));
+                click("Create administrator");
+                assertTrue(table().getItems().isEmpty());
+                click("Sign out");
                 snapshot("login");
+                click("Create participant account");
+                {
+                    var pane = dialog();
+                    modalSnapshot("registration", pane);
+                    var fields = pane.lookupAll(".text-field").stream().filter(TextField.class::isInstance)
+                            .map(TextField.class::cast).toList();
+                    fields.get(0).setText("Jamie");
+                    fields.get(1).setText("Rose");
+                    fields.get(2).setText("jamie@example.com");
+                    fields.get(3).setText("ChosenPass!");
+                    var submit = (Button) pane.lookupButton(pane.getButtonTypes().getLast());
+                    submit.fire();
+                    if (((Label) pane.lookup(".error")).getText().contains("match")) {
+                        fields.get(4).setText("ChosenPass!");
+                        submit.fire();
+                    } else {
+                        ((Button) pane.lookupButton(ButtonType.CANCEL)).fire();
+                    }
+                }
+                ready();
+                assertEquals("jamie", ((TextField) stage.getScene().lookup(".text-field")).getText());
+                login("jamie", "ChosenPass!");
+                assertTrue(table().getItems().isEmpty());
+                click("Sign out");
                 click("Participant");
                 assertTrue(stage.getScene().getRoot().lookupAll(".button").stream()
                         .noneMatch(node -> node instanceof Button b && b.getText().equals("Report")));

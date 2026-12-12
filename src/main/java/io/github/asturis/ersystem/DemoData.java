@@ -1,12 +1,19 @@
 package io.github.asturis.ersystem;
 
 import java.time.LocalDate;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import static io.github.asturis.ersystem.Event.Kind.*;
 
-/** Additional demonstration records, inserted only in the version 2 migration. */
+/** Disposable sample program. Credentials exist only for the lifetime of a demo. */
 final class DemoData {
+    record Keys(String admin, String manager, String participant) {
+        static Keys generate() {
+            return new Keys(UUID.randomUUID().toString(), UUID.randomUUID().toString(), UUID.randomUUID().toString());
+        }
+    }
+
     private record Session(Event.Kind kind, String title, String host, String room, int day,
                            int hour, int seats, int cents, int guests, boolean sam) {}
 
@@ -22,7 +29,7 @@ final class DemoData {
         new Session(Concert, "Folk sessions", "River Duo", "Courtyard", 15, 19, 60, 1600, 8, false)
     );
 
-    static void populate(SqliteRepository db) {
+    static void populate(SqliteRepository db, Keys keys) {
         var guests = new ArrayList<User>();
         for (String name : List.of("Ivy King", "Leo Martin", "Marta Green", "Rosa Bell", "Finn Moore",
                 "Kai Chen", "Alma Hill", "Omar Ali", "Tomas West", "Eva Fox", "Zoe Reed", "Luke Stone")) {
@@ -30,7 +37,7 @@ final class DemoData {
                     + "@example.com");
             if (user != null) guests.add(user);
         }
-        var sam = db.authenticate("sam", "Lee");
+        var sam = db.authenticate("sam", keys.participant());
         var today = LocalDate.now();
         for (Session session : PROGRAM) {
             var host = db.speakers().stream().filter(s -> s.name().equalsIgnoreCase(session.host())).findFirst()

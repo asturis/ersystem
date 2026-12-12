@@ -3,16 +3,21 @@ package io.github.asturis.ersystem;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import org.sqlite.SQLiteException;
 
 final class SqliteRepository implements AccountRepository, ScheduleRepository, BookingRepository, AutoCloseable {
     private final Connection db;
 
     SqliteRepository(String url) throws SQLException {
+        this(url, null);
+    }
+
+    SqliteRepository(String url, DemoData.Keys demo) throws SQLException {
         db = DriverManager.getConnection(url);
         try {
             update("PRAGMA foreign_keys = ON");
             db.setAutoCommit(false);
-            migrate();
+            migrate(demo);
             db.commit();
             db.setAutoCommit(true);
         } catch (SQLException | RuntimeException | Error ex) {
@@ -26,13 +31,22 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
         }
     }
 
-    private void migrate() {
+    private void migrate(DemoData.Keys demo) {
         int version = query("PRAGMA user_version", r -> r.getInt(1)).getFirst();
-        if (version > 4) throw new Conflict("This database requires a newer ERSystem release.");
+        if (version > 4) throw new ReservationException("This database requires a newer ERSystem release.");
         // Version zero includes the original unversioned installation.
         if (version < 1) {
             createSchema();
             update("PRAGMA user_version = 1");
+        }
+        if (version < 2) {
+            update("CREATE INDEX IF NOT EXISTS by_participant ON bookings(participant, id)");
+            update("CREATE INDEX IF NOT EXISTS by_start ON events(start)");
+            update("PRAGMA user_version = 2");
+        }
+        if (version < 3) {
+            addAccounts();
+            update("PRAGMA user_version = 3");
         }
         if (version < 4) {
             update("ALTER TABLE events ADD COLUMN minutes INTEGER NOT NULL DEFAULT 60 CHECK(minutes BETWEEN 1 AND 1440)");
@@ -47,39 +61,22 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
                     BEGIN SELECT RAISE(ABORT,'overlapping schedule'); END
                     """.formatted(action, action));
             }
-            if (version == 0 && query("SELECT id FROM users LIMIT 1", r -> r.getInt(1)).isEmpty()) seed();
+            update("PRAGMA user_version = 4");
         }
-        if (version < 2) {
-            update("CREATE INDEX IF NOT EXISTS by_participant ON bookings(participant, id)");
-            update("CREATE INDEX IF NOT EXISTS by_start ON events(start)");
+        if (version == 0 && demo != null) {
+            seed(demo);
+            DemoData.populate(this, demo);
         }
-        if (version < 3) {
-            addAccounts();
-            if (version < 2) DemoData.populate(this);
-            update("PRAGMA user_version = 3");
-        }
-        if (version < 4) update("PRAGMA user_version = 4");
     }
 
     private void addAccounts() {
-        // Existing personal accounts retain their email and password until edited.
+        // Existing personal accounts retain their email and password unless renamed.
         update("ALTER TABLE users ADD COLUMN login TEXT");
         update("CREATE UNIQUE INDEX unique_login ON users(login)");
         update("""
             ALTER TABLE users ADD COLUMN scope TEXT
             CHECK(scope IS NULL OR (organizer=0 AND scope IN ('Workshop','Lecture','Concert')))
             """);
-        for (User u : accounts()) {
-            if (u.email().equals("sam@example.com") && u.name().equals("Sam Lee")
-                    || u.email().matches("guest[a-z]+@example\\.com") && u.email().equals(
-                    "guest" + u.name().replace(" ", "").toLowerCase(Locale.ROOT) + "@example.com")) {
-                String[] parts = u.name().split(" ", 2);
-                if (parts.length == 2) save(new User(u.id(), u.name(), u.email(),
-                        parts[0].toLowerCase(Locale.ROOT), false, null), u.email().equals("sam@example.com") ? "Lee" : null);
-            }
-        }
-        if (accounts().stream().noneMatch(u -> u.email().equals("manager@example.com")))
-            save(new User(0, "Morgan Vale", "manager@example.com", "morgan", false, Event.Kind.Workshop), "Vale");
     }
 
     private void createSchema() {
@@ -122,9 +119,10 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
             update("INSERT OR IGNORE INTO ticket_types VALUES(?)", ticket.name());
     }
 
-    private void seed() {
-        update("INSERT INTO users VALUES(NULL,?,?,?,1)", "Alex Reed", "admin@example.com", Passwords.encode("Organize21!"));
-        update("INSERT INTO users VALUES(NULL,?,?,?,0)", "Sam Lee", "sam@example.com", Passwords.encode("Lee"));
+    private void seed(DemoData.Keys demo) {
+        createAdmin("admin@example.com", demo.admin());
+        save(new User(0, "Sam Lee", "sam@example.com", "sam", false, null), demo.participant());
+        save(new User(0, "Morgan Vale", "manager@example.com", "morgan", false, Event.Kind.Workshop), demo.manager());
         for (String name : List.of("Mila Woods", "Jonas Petrauskas", "North Quartet"))
             save(new Speaker(0, name));
         var day = LocalDate.now();

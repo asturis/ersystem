@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ReservationTest {
+    private static final DemoData.Keys KEYS = DemoData.Keys.generate();
     private SqliteRepository db;
     private ReservationService service;
     private String url;
@@ -17,7 +18,7 @@ class ReservationTest {
     @TempDir static Path shared;
 
     @BeforeAll static void fixture() throws Exception {
-        try (var db = new SqliteRepository("jdbc:sqlite:" + shared.resolve("fixture.db"))) {
+        try (var db = new SqliteRepository("jdbc:sqlite:" + shared.resolve("fixture.db"), KEYS)) {
             assertEquals(12, db.events().size());
             assertEquals(11, db.speakers().size());
         }
@@ -32,8 +33,8 @@ class ReservationTest {
 
     @AfterEach void close() throws Exception { db.close(); }
 
-    private void admin() { service.login("admin@example.com", "Organize21!"); }
-    private void sam() { service.login("Sam", "Lee"); }
+    private void admin() { service.login("admin@example.com", KEYS.admin()); }
+    private void sam() { service.login("Sam", KEYS.participant()); }
 
     private Event.Details details(int seats) {
         return new Event.Details(0, "Test", "Room", LocalDateTime.now().plusDays(1),
@@ -143,20 +144,21 @@ class ReservationTest {
         db.close();
         try (var connection = DriverManager.getConnection(url); var sql = connection.createStatement()) {
             removeDuration(sql);
-            sql.executeUpdate("PRAGMA user_version=1");
+            sql.executeUpdate("PRAGMA user_version=0");
             sql.executeUpdate("DELETE FROM bookings");
             sql.executeUpdate("DELETE FROM events");
-            sql.executeUpdate("DELETE FROM users WHERE email LIKE 'guest%' OR scope IS NOT NULL");
+            sql.executeUpdate("DELETE FROM speakers");
+            sql.executeUpdate("DELETE FROM users");
             sql.executeUpdate("DROP INDEX unique_login");
             sql.executeUpdate("ALTER TABLE users DROP COLUMN scope");
             sql.executeUpdate("ALTER TABLE users DROP COLUMN login");
             sql.executeUpdate("CREATE TRIGGER reject_insert BEFORE INSERT ON bookings BEGIN SELECT RAISE(ABORT,'test failure'); END");
-            assertThrows(IllegalStateException.class, () -> new SqliteRepository(url));
+            assertThrows(Conflict.class, () -> new SqliteRepository(url, KEYS));
             try (var row = sql.executeQuery("SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM events), user_version FROM pragma_user_version")) {
                 assertTrue(row.next());
-                assertEquals(2, row.getInt(1));
+                assertEquals(0, row.getInt(1));
                 assertEquals(0, row.getInt(2));
-                assertEquals(1, row.getInt(3));
+                assertEquals(0, row.getInt(3));
             }
         }
     }
@@ -199,7 +201,7 @@ class ReservationTest {
         admin();
         var lecture = service.events().stream().filter(e -> e.kind() == Event.Kind.Lecture).findFirst().orElseThrow();
         var outside = service.bookings().stream().filter(b -> b.event().kind() == Event.Kind.Concert).findFirst().orElseThrow();
-        service.login("Morgan", "Vale");
+        service.login("Morgan", KEYS.manager());
         assertEquals(4, service.events().size());
         assertTrue(service.bookings().stream().allMatch(b -> b.event().kind() == Event.Kind.Workshop));
         assertThrows(IllegalStateException.class, () -> service.cancel(outside));
@@ -236,14 +238,7 @@ class ReservationTest {
         service.delete(account);
         assertThrows(IllegalArgumentException.class, () -> service.login("Lan", "ChangedPass!"));
     }
-    @Test void duplicateNamesAreStableAndEmailsUnique() {
-        assertEquals("sam2", service.register("SAM", "Smith", "s@example.com", "ChosenPass!"));
-        assertThrows(Conflict.class, () -> service.register("Sam", "Hart", "S@example.com", "OtherPass!"));
-        service.login("Sam2", "ChosenPass!");
-        var user = service.current();
-        admin();
-        assertEquals("sam2", service.manageAccount(user.id(), "Sam", "Smith", user.email(), null, ""));
-    }
+
     private void removeDuration(java.sql.Statement sql) throws Exception {
         sql.executeUpdate("DROP TRIGGER schedule_INSERT");
         sql.executeUpdate("DROP TRIGGER schedule_UPDATE");
@@ -262,6 +257,29 @@ class ReservationTest {
         assertEquals(78, service.bookings().size());
         assertTrue(service.events().stream().allMatch(e -> e.data().minutes() == 60));
         assertEquals(138969, service.events().stream().mapToLong(e -> e.data().revenue()).sum());
+    }
+
+    @Test void firstRunHasNoDemoAccessAndOnlyOneAdmin() throws Exception {
+        try (var local = new SqliteRepository("jdbc:sqlite::memory:")) {
+            var session = new ReservationService(local, local, local);
+            assertTrue(session.needsAdmin());
+            session.setup("owner@example.com", KEYS.admin());
+            assertFalse(session.needsAdmin());
+            assertThrows(AccessDenied.class, () -> session.setup("second@example.com", KEYS.manager()));
+            assertThrows(ValidationException.class, () -> session.login("Sam", KEYS.participant()));
+            session.login("owner@example.com", KEYS.admin());
+            assertTrue(session.events().isEmpty());
+            assertEquals(1, session.accounts().size());
+        }
+    }
+
+    @Test void duplicateNamesAreStableAndEmailsUnique() {
+        assertEquals("sam2", service.register("SAM", "Smith", "s@example.com", KEYS.admin()));
+        assertThrows(Conflict.class, () -> service.register("Sam", "Hart", "S@example.com", KEYS.manager()));
+        service.login("Sam2", KEYS.admin());
+        var user = service.current();
+        admin();
+        assertEquals("sam2", service.manageAccount(user.id(), "Sam", "Smith", user.email(), null, ""));
     }
 
     private Event slot(int id, String venue, LocalDateTime start, Speaker speaker, int minutes) {
@@ -292,5 +310,24 @@ class ReservationTest {
                 d.capacity(), d.cents(), d.booked(), d.revenue(), 75)));
         sam();
         assertThrows(Conflict.class, () -> service.reserve(offer, Event.Ticket.Standard));
+    }
+
+    @Test void revokedManagerCannotKeepUsingOldSession() {
+        var other = new ReservationService(db, db, db);
+        other.login("Morgan", KEYS.manager());
+        var user = other.current();
+        admin();
+        service.manageAccount(user.id(), "Morgan", "Vale", user.email(), null, "");
+        assertThrows(AccessDenied.class, other::events);
+        assertThrows(AccessDenied.class, other::bookings);
+    }
+
+    @Test void changeOwnPasswordRequiresCurrentSecret() {
+        admin();
+        assertThrows(ValidationException.class, () -> service.changePassword("wrong", "ValidNewPass"));
+        service.changePassword(KEYS.admin(), "ValidNewPass");
+        assertThrows(ValidationException.class, this::admin);
+        service.login("admin@example.com", "ValidNewPass");
+        assertTrue(service.current().administrator());
     }
 }
