@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="645" viewBox="0 0 900 645"><g font-family="Arial" font-size="18" fill="#192b3a">
 <rect x="4" y="5" width="256" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="6" width="254" height="36" fill="#e1edef"/>
 <text x="132" y="30" text-anchor="middle" font-weight="bold">ReservationService</text>
-<text x="16" y="66" text-anchor="start" font-weight="normal">− repository</text>
-<text x="16" y="92" text-anchor="start" font-weight="normal">reserve(), cancel()</text>
-<text x="16" y="118" text-anchor="start" font-weight="normal">save(), manageAccount()</text>
+<text x="16" y="66" text-anchor="start" font-weight="normal">− users, schedule</text>
+<text x="16" y="92" text-anchor="start" font-weight="normal">− reservations</text>
+<text x="16" y="118" text-anchor="start" font-weight="normal">reserve(), cancel(), save()</text>
 <rect x="332" y="5" width="240" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="333" y="6" width="238" height="36" fill="#e1edef"/>
-<text x="452" y="30" text-anchor="middle" font-weight="bold">«interface» Repository</text>
-<text x="344" y="66" text-anchor="start" font-weight="normal">events(), bookings()</text>
-<text x="344" y="92" text-anchor="start" font-weight="normal">save(), delete()</text>
-<text x="344" y="118" text-anchor="start" font-weight="normal">authenticate(), reserve()</text>
+<text x="452" y="30" text-anchor="middle" font-weight="bold">«interfaces»</text>
+<text x="344" y="66" text-anchor="start" font-weight="normal">AccountRepository</text>
+<text x="344" y="92" text-anchor="start" font-weight="normal">ScheduleRepository</text>
+<text x="344" y="118" text-anchor="start" font-weight="normal">BookingRepository</text>
 <rect x="651" y="5" width="244" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="652" y="6" width="242" height="36" fill="#e1edef"/>
 <text x="773" y="30" text-anchor="middle" font-weight="bold">SqliteRepository</text>
 <text x="663" y="66" text-anchor="start" font-weight="normal">− db : Connection</text>
@@ -35,7 +35,7 @@
 <text x="302" y="458" text-anchor="start" font-weight="normal">studentPercent()</text>
 <rect x="654" y="345" width="241" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="655" y="346" width="239" height="36" fill="#e1edef"/>
 <text x="774.5" y="370" text-anchor="middle" font-weight="bold">Details</text>
-<text x="666" y="406" text-anchor="start" font-weight="normal">speaker, capacity</text>
+<text x="666" y="406" text-anchor="start" font-weight="normal">speaker, capacity, minutes</text>
 <text x="666" y="432" text-anchor="start" font-weight="normal">start, cents, booked</text>
 <text x="666" y="458" text-anchor="start" font-weight="normal">title, venue, revenue</text>
 <path d="M234 239 H331 M452 294 V345 M775 268 V345 M615 409 H654" stroke="#254659" stroke-width="2" fill="none" />

@@ -37,25 +37,25 @@ The form converts decimal text through BigDecimal and intValueExact. SQLite stor
 
 ### 2.2 Responsibility and access control
 
-ReservationApp wires the concrete SQLite repository into ReservationService. The service depends on the Repository interface. For example, a test double could simulate an unavailable repository without starting JavaFX. The integration tests use real SQLite files to exercise foreign keys and transactions.
+ReservationApp wires the concrete SQLite repository into ReservationService. Three constructor parameters express the service’s dependencies on AccountRepository, ScheduleRepository and BookingRepository. Each contract groups operations on related records. For example, a test double could simulate an unavailable repository without starting JavaFX. The integration tests use real SQLite files to exercise foreign keys and transactions.
 
-Login verifies a salted PBKDF2 hash. Self-registration always creates a participant. The administrator can also register managers. The first name supplies the login. The revised forms ask for a password of at least eight characters and confirmation. Editing a surname leaves the existing password hash intact. The sidebar exposes the relevant actions, and the service checks administrator privileges or the manager’s category before writes to the schedule. The booking query restricts participants to their own rows. Cancellation checks ownership again. Public demo shortcuts make the project suitable for a classroom demonstration only.
+Login verifies a salted PBKDF2 hash. Self-registration always creates a participant. The administrator can also register managers. The first name supplies the login. If Sam already exists, saveAccount tries sam2, sam3 and so on. Editing only a surname preserves that suffix. A unique index guards the final write. The revised forms ask for a password of at least eight characters and confirmation. Editing a surname leaves the existing password hash intact. The sidebar exposes the relevant actions, and the service checks administrator privileges or the manager’s category before writes to the schedule. The booking query restricts participants to their own rows. Cancellation checks ownership again. The first local administrator chooses an email and password. A conditional insert prevents a second setup. Demo shortcuts open a separate in-memory database with random session credentials.
 
 ### 2.3 Preventing conflicting reservations
 
 The event list derives remaining seats from capacity minus the number of booking rows. SQL uses a left join so empty events still appear. A booking has a unique event and participant pair. A trigger checks the current row count at insertion, which protects the last seat even if the form still shows an old value. A second trigger rejects a capacity reduction below the number of bookings.
 
-A participant may also keep an old price on screen while a manager edits the schedule. The conditional INSERT checks event identity, price, type, time, title and venue in one statement. A mismatch produces an error and no ticket. The confirmation appears only after the insert returns a reference. Cancellation deletes the booking, releasing the seat without a separate counter update.
+A participant may also keep an old price on screen while a manager edits the schedule. The conditional INSERT checks event identity, price, type, start, duration, title, venue and presenter in one statement. A mismatch produces an error and no ticket. The confirmation appears only after the insert returns a reference. Cancellation deletes the booking, releasing the seat without a separate counter update.
 
 ### 2.4 Database changes and recovery
 
-Version zero covers both empty files and the original unversioned schema. The first migration creates missing tables, constraints and initial records. Version two adds lookup indexes. Version three introduces unique first-name logins and an event type assignment for managers. DemoData.populate runs only for installations predating version two. Existing events with a conflicting speaker or venue at the same time are left in place. The database refuses unsupported future versions.
+Version zero covers both empty files and the original unversioned schema. The first migration creates missing tables, constraints and initial records. Version two adds lookup indexes. Version three adds indexed logins and a manager assignment. Version four gives existing events 60 minutes and installs insert and update triggers. The service tests whether each session starts before the other ends. This allows adjacent events and catches conflicts across midnight. The database repeats the check at write time. Old records are preserved, so an administrator should review inherited schedules. Future versions are rejected.
 
-Initialization disables auto-commit and commits schema, sample rows and PRAGMA user_version together. On failure it explicitly rolls back and closes the connection. Prepared statements and result sets are scoped with try-with-resources. Ordinary edits use SQLite's single-statement transactions. The application uses one connection and serializes UI requests.
+Initialization disables auto-commit and commits schema, sample rows and PRAGMA user_version together. On failure it explicitly rolls back and closes the connection. Prepared statements and result sets are scoped with try-with-resources. Ordinary edits use SQLite's single-statement transactions. The application uses one connection per workspace. Only a new demo receives sample records.
 
 ### 2.5 Window lifecycle and validation
 
-Application.init performs database initialization on the JavaFX launcher thread. Application.start creates controls on the JavaFX application thread. The UI has no background listeners that update controls. Short local requests run synchronously, so unusually large datasets or slow storage may delay interaction. The close path uses JavaFX's default implicit exit and Application.stop closes the repository.
+Application.init performs database initialization on the JavaFX launcher thread. Application.start creates controls on the JavaFX application thread. Forms capture control values before submitting work. FxJobs serializes JDBC calls and password hashing on one worker. JavaFX Task success and failure handlers restore the controls on the application thread. The window uses implicit exit. Application.stop queues connection closure after any pending write and shuts down the worker.
 
 Startup errors are logged and displayed through a standard alert independent of the custom stylesheet. Missing CSS falls back to default controls. The registration, speaker, event and ticket dialogs block their owner until closed. Invalid input consumes the submit action so the same form retains its values and shows a correction. Deletion and cancellation require a separate confirmation.
 
@@ -68,9 +68,11 @@ Startup errors are logged and displayed through a standard alert independent of 
 | Overbooking | Submit two different participants using the same one-seat snapshot | Second insert rejected |
 | Stale quote | Change the event price between lookup and confirmation | No booking at the old price |
 | Unauthorized actions | Request another participant’s booking and attempt schedule changes | Restricted list and rejected actions |
-| Partial upgrade | Abort the first generated booking with a test trigger | Version 1 remained in place, no new events or accounts |
+| Partial upgrade | Abort the first generated booking with a test trigger | Version 0 remained in place, no new events or accounts |
 | Repeated demo inserts | Cancel a sample ticket and reopen the database | Two of Sam’s three initial bookings remained |
-| Integrity on upgrade | Compare each original table with the upgraded copy using SQL EXCEPT and foreign_key_check | Every original row was retained and no foreign-key violations were found |
+| Integrity on upgrade | Reopen a version 3 fixture after dropping duration and its triggers | All 78 bookings retained, €1,389.69 total and 60-minute durations |
+| Room or speaker conflict | Create overlapping sessions across midnight and a session starting at the previous end | Overlaps rejected, adjacent slot accepted |
+| Changed permissions | Revoke a manager’s scope in another session | Existing session denied schedule and booking access |
 
 A clean fixture contains 12 events, 11 speakers and 78 bookings with a combined ticket value of €1,389.69. Reserving a student seat for Printmaking studio adds exactly €20.00. The illustrated report then shows 79 seats and €1,409.69. The figures in an existing installation depend on its prior data.
 
@@ -87,4 +89,4 @@ The [test sources](../src/test/java/io/github/asturis/ersystem/) separate databa
 
 ## Source code
 
-[Java source in this project](../src/main/java/io/github/asturis/ersystem/) · [Maven configuration](../pom.xml)
+[Java source in this project](../src/main/java/io/github/asturis/ersystem/) · [Maven configuration](../pom.xml) · [GitHub repository](https://github.com/asturis/ERSystem)
