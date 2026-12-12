@@ -8,6 +8,13 @@ import java.util.Objects;
 
 /** Shared window-modal layout for forms, confirmations and errors. */
 final class Dialogs {
+    static String explain(Throwable failure) {
+        if (failure.getCause() != null || !(failure instanceof ValidationException || failure instanceof ReservationException))
+            failure.printStackTrace();
+        return failure instanceof ValidationException || failure instanceof ReservationException
+                ? failure.getMessage() : "An unexpected error occurred. Please try again.";
+    }
+
     static void style(java.util.List<String> stylesheets) {
         try {
             var url = Objects.requireNonNull(Dialogs.class.getResource("style.css"), "Missing style.css");
@@ -51,6 +58,10 @@ final class Dialogs {
             ok.setText("Confirm");
             ok.setDefaultButton(false);
             pane.lookupButton(ButtonType.CANCEL).requestFocus();
+        }
+        if (!destructive) {
+            dialog.show();
+            return false;
         }
         return dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
     }
