@@ -126,7 +126,7 @@ class ReservationTest {
              var sql = connection.createStatement();
              var rows = sql.executeQuery("PRAGMA user_version")) {
             assertTrue(rows.next());
-            assertEquals(3, rows.getInt(1));
+            assertEquals(4, rows.getInt(1));
         }
         try (var connection = DriverManager.getConnection(url); var sql = connection.createStatement()) {
             try (var integrity = sql.executeQuery("PRAGMA integrity_check")) {
@@ -142,6 +142,7 @@ class ReservationTest {
     @Test void failedUpgradeRollsBackDataAndVersion() throws Exception {
         db.close();
         try (var connection = DriverManager.getConnection(url); var sql = connection.createStatement()) {
+            removeDuration(sql);
             sql.executeUpdate("PRAGMA user_version=1");
             sql.executeUpdate("DELETE FROM bookings");
             sql.executeUpdate("DELETE FROM events");
@@ -242,5 +243,54 @@ class ReservationTest {
         var user = service.current();
         admin();
         assertEquals("sam2", service.manageAccount(user.id(), "Sam", "Smith", user.email(), null, ""));
+    }
+    private void removeDuration(java.sql.Statement sql) throws Exception {
+        sql.executeUpdate("DROP TRIGGER schedule_INSERT");
+        sql.executeUpdate("DROP TRIGGER schedule_UPDATE");
+        sql.executeUpdate("ALTER TABLE events DROP COLUMN minutes");
+        sql.executeUpdate("PRAGMA user_version=3");
+    }
+
+    @Test void previousVersionPreservesAccountsBookingsAndPrices() throws Exception {
+        db.close();
+        try (var connection = DriverManager.getConnection(url); var sql = connection.createStatement()) {
+            removeDuration(sql);
+        }
+        db = new SqliteRepository(url);
+        service = new ReservationService(db, db, db);
+        admin();
+        assertEquals(78, service.bookings().size());
+        assertTrue(service.events().stream().allMatch(e -> e.data().minutes() == 60));
+        assertEquals(138969, service.events().stream().mapToLong(e -> e.data().revenue()).sum());
+    }
+
+    private Event slot(int id, String venue, LocalDateTime start, Speaker speaker, int minutes) {
+        return new Lecture(new Event.Details(id, "Session", venue, start, speaker, 12, 1500, 0, 0, minutes));
+    }
+
+    @Test void overnightOverlapAndAdjacentSlots() {
+        admin();
+        var midnight = LocalDateTime.now().plusMonths(2).toLocalDate().atStartOfDay();
+        var first = service.speakers().getFirst();
+        var second = service.speakers().getLast();
+        service.save(slot(0, "Room", midnight.minusMinutes(30), first, 90));
+        var conflict = slot(0, "ROOM", midnight, second, 20);
+        assertThrows(Conflict.class, () -> service.save(conflict));
+        assertThrows(Conflict.class, () -> db.save(conflict));
+        assertThrows(Conflict.class, () -> service.save(slot(0, "Elsewhere", midnight, first, 20)));
+        service.save(slot(0, "Room", midnight.plusHours(1), first, 30));
+        int id = service.events().getLast().data().id();
+        assertThrows(Conflict.class, () -> db.save(slot(id, "Room", midnight.plusMinutes(59), first, 30)));
+        assertThrows(ValidationException.class, () -> slot(0, "Room", midnight, first, 0));
+    }
+
+    @Test void staleDurationInvalidatesReservation() {
+        admin();
+        var offer = service.events().getFirst();
+        var d = offer.data();
+        service.save(offer.kind().create(new Event.Details(d.id(), d.title(), d.venue(), d.start(), d.speaker(),
+                d.capacity(), d.cents(), d.booked(), d.revenue(), 75)));
+        sam();
+        assertThrows(Conflict.class, () -> service.reserve(offer, Event.Ticket.Standard));
     }
 }

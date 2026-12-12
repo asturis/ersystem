@@ -28,11 +28,26 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
 
     private void migrate() {
         int version = query("PRAGMA user_version", r -> r.getInt(1)).getFirst();
-        if (version > 3) throw new Conflict("This database requires a newer ERSystem release.");
+        if (version > 4) throw new Conflict("This database requires a newer ERSystem release.");
         // Version zero includes the original unversioned installation.
         if (version < 1) {
             createSchema();
             update("PRAGMA user_version = 1");
+        }
+        if (version < 4) {
+            update("ALTER TABLE events ADD COLUMN minutes INTEGER NOT NULL DEFAULT 60 CHECK(minutes BETWEEN 1 AND 1440)");
+            // SQLite rechecks the interval inside the write, including concurrent edits.
+            for (String action : List.of("INSERT", "UPDATE")) {
+                update("""
+                    CREATE TRIGGER schedule_%s BEFORE %s ON events
+                    WHEN EXISTS (SELECT 1 FROM events e WHERE e.id <> NEW.id
+                      AND (e.venue = NEW.venue COLLATE NOCASE OR e.speaker_id = NEW.speaker_id)
+                      AND datetime(e.start) < datetime(NEW.start, '+' || NEW.minutes || ' minutes')
+                      AND datetime(NEW.start) < datetime(e.start, '+' || e.minutes || ' minutes'))
+                    BEGIN SELECT RAISE(ABORT,'overlapping schedule'); END
+                    """.formatted(action, action));
+            }
+            if (version == 0 && query("SELECT id FROM users LIMIT 1", r -> r.getInt(1)).isEmpty()) seed();
         }
         if (version < 2) {
             update("CREATE INDEX IF NOT EXISTS by_participant ON bookings(participant, id)");
@@ -43,6 +58,7 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
             if (version < 2) DemoData.populate(this);
             update("PRAGMA user_version = 3");
         }
+        if (version < 4) update("PRAGMA user_version = 4");
     }
 
     private void addAccounts() {
@@ -104,7 +120,6 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
             """);
         for (var ticket : Event.Ticket.values())
             update("INSERT OR IGNORE INTO ticket_types VALUES(?)", ticket.name());
-        if (query("SELECT id FROM users LIMIT 1", r -> r.getInt(1)).isEmpty()) seed();
     }
 
     private void seed() {
@@ -261,16 +276,16 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
             """, r -> Event.Kind.valueOf(r.getString("kind")).create(new Event.Details(
                 r.getInt("id"), r.getString("title"), r.getString("venue"), LocalDateTime.parse(r.getString("start")),
                 new Speaker(r.getInt("speaker_id"), r.getString("name")), r.getInt("capacity"),
-                r.getInt("cents"), r.getInt("booked"), r.getLong("revenue"))));
+                r.getInt("cents"), r.getInt("booked"), r.getLong("revenue"), r.getInt("minutes"))));
     }
 
     @Override public void save(Event event) {
         var d = event.data();
         String sql = d.id() == 0
-                ? "INSERT INTO events(title,venue,kind,start,speaker_id,capacity,cents,id) VALUES(?,?,?,?,?,?,?,?)"
-                : "UPDATE events SET title=?,venue=?,kind=?,start=?,speaker_id=?,capacity=?,cents=? WHERE id=?";
+                ? "INSERT INTO events(title,venue,kind,start,speaker_id,capacity,cents,minutes,id) VALUES(?,?,?,?,?,?,?,?,?)"
+                : "UPDATE events SET title=?,venue=?,kind=?,start=?,speaker_id=?,capacity=?,cents=?,minutes=? WHERE id=?";
         update(sql, d.title(), d.venue(), event.kind().name(), d.start().toString(), d.speaker().id(),
-                d.capacity(), d.cents(), d.id() == 0 ? null : d.id());
+                d.capacity(), d.cents(), d.minutes(), d.id() == 0 ? null : d.id());
     }
 
     @Override public void delete(Event event) {
@@ -292,12 +307,16 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
 
     @Override public int reserve(User participant, Event event, Event.Ticket ticket) {
         var d = event.data();
+        if (!query("SELECT 1 FROM bookings WHERE participant=? AND event_id=?", r -> true,
+                participant.id(), d.id()).isEmpty())
+            throw new Conflict("You already reserved this event.");
         // A second window may have changed the price or schedule since the dialog opened.
         int inserted = update("""
             INSERT INTO bookings(participant,event_id,ticket,price)
             SELECT ?,id,?,? FROM events WHERE id=? AND cents=? AND kind=? AND start=? AND title=? AND venue=?
+              AND minutes=? AND speaker_id=? AND EXISTS (SELECT 1 FROM speakers WHERE id=speaker_id AND name=?)
             """, participant.id(), ticket.name(), event.price(ticket), d.id(), d.cents(), event.kind().name(),
-                d.start().toString(), d.title(), d.venue());
+                d.start().toString(), d.title(), d.venue(), d.minutes(), d.speaker().id(), d.speaker().name());
         if (inserted != 1) throw new Conflict("Event changed. Reopen Events to check the details.");
         return query("SELECT last_insert_rowid()", r -> r.getInt(1)).getFirst();
     }

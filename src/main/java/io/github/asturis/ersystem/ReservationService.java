@@ -135,6 +135,16 @@ final class ReservationService {
     void save(Event event) {
         requireManaged(event);
         checkUpcoming(event);
+        var requested = event.data();
+        // Compare across all categories, without exposing other managers' events.
+        for (Event existing : schedule.events()) {
+            var other = existing.data();
+            if (other.id() == requested.id() || !requested.overlaps(other)) continue;
+            if (other.venue().equalsIgnoreCase(requested.venue()))
+                throw new Conflict("The venue is occupied during that time.");
+            if (other.speaker().id() == requested.speaker().id())
+                throw new Conflict("The speaker is already presenting during that time.");
+        }
         schedule.save(event);
     }
 

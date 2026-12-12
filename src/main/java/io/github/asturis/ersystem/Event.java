@@ -2,32 +2,50 @@ package io.github.asturis.ersystem;
 
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+import java.util.function.Function;
 
 abstract sealed class Event permits Workshop, Lecture, Concert {
     record Details(int id, String title, String venue, LocalDateTime start, Speaker speaker,
-                   int capacity, int cents, int booked, long revenue) {
+                   int capacity, int cents, int booked, long revenue, int minutes) {
+        Details(int id, String title, String venue, LocalDateTime start, Speaker speaker,
+                int capacity, int cents, int booked, long revenue) {
+            this(id, title, venue, start, speaker, capacity, cents, booked, revenue, 60);
+        }
+
+        LocalDateTime end() { return start.plusMinutes(minutes); }
+
+        boolean overlaps(Details other) {
+            return start.isBefore(other.end()) && other.start.isBefore(end());
+        }
+
         Details {
             title = title.strip();
             venue = venue.strip();
-            if (title.isEmpty() || venue.isEmpty() || speaker == null || start == null)
-                throw new IllegalArgumentException("Enter a title, venue, date and speaker.");
+            if (title.isEmpty()) throw new ValidationException("Enter an event title.");
+            if (venue.isEmpty()) throw new ValidationException("Enter a venue.");
+            if (speaker == null) throw new ValidationException("Select a speaker or performer.");
+            if (start == null) throw new ValidationException("Select a start date and time.");
+            if (minutes < 1 || minutes > 1440)
+                throw new ValidationException("Duration must be between 1 and 1,440 minutes.");
             if (cents < 0 || cents > 1_000_000)
-                throw new IllegalArgumentException("Enter a price from €0 to €10,000.");
+                throw new ValidationException("Enter a price from €0 to €10,000.");
             if (capacity < 1 || capacity < booked)
-                throw new IllegalArgumentException("Capacity must cover all bookings and be at least one.");
+                throw new ValidationException("Capacity must cover all bookings and be at least one.");
         }
     }
 
     enum Kind {
-        Workshop, Lecture, Concert;
+        Workshop(30, Workshop::new), Lecture(300, Lecture::new), Concert(2000, Concert::new);
 
-        Event create(Details details) {
-            return switch (this) {
-                case Workshop -> new Workshop(details);
-                case Lecture -> new Lecture(details);
-                case Concert -> new Concert(details);
-            };
+        final int limit;
+        private final Function<Details, Event> factory;
+
+        Kind(int limit, Function<Details, Event> factory) {
+            this.limit = limit;
+            this.factory = factory;
         }
+
+        Event create(Details details) { return factory.apply(details); }
     }
 
     enum Ticket { Standard, Student }
@@ -38,11 +56,11 @@ abstract sealed class Event permits Workshop, Lecture, Concert {
     final Details data() { return data; }
     final Kind kind() { return kind; }
 
-    Event(Details data, Kind kind, int limit) {
+    Event(Details data, Kind kind) {
         this.data = data;
         this.kind = kind;
-        if (data.capacity() > limit)
-            throw new IllegalArgumentException(kind + " capacity cannot exceed " + limit + ".");
+        if (data.capacity() > kind.limit)
+            throw new ValidationException(kind + " capacity cannot exceed " + kind.limit + ".");
     }
 
     abstract int studentPercent();
@@ -61,16 +79,16 @@ abstract sealed class Event permits Workshop, Lecture, Concert {
 }
 
 final class Workshop extends Event {
-    Workshop(Details data) { super(data, Kind.Workshop, 30); }
+    Workshop(Details data) { super(data, Kind.Workshop); }
     @Override int studentPercent() { return 80; }
 }
 
 final class Lecture extends Event {
-    Lecture(Details data) { super(data, Kind.Lecture, 300); }
+    Lecture(Details data) { super(data, Kind.Lecture); }
     @Override int studentPercent() { return 50; }
 }
 
 final class Concert extends Event {
-    Concert(Details data) { super(data, Kind.Concert, 2000); }
+    Concert(Details data) { super(data, Kind.Concert); }
     @Override int studentPercent() { return 90; }
 }
