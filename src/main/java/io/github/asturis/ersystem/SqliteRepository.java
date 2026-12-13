@@ -31,6 +31,7 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
         }
     }
 
+    /** The constructor commits schema changes, version markers and optional samples as one unit. */
     private void migrate(DemoData.Keys demo) {
         int version = query("PRAGMA user_version", r -> r.getInt(1)).getFirst();
         if (version > 4) throw new ReservationException("This database requires a newer ERSystem release.");
@@ -266,6 +267,7 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
         update("DELETE FROM speakers WHERE id=?", speaker.id());
     }
 
+    // COUNT(b.id) ignores the null side of the left join, so empty events have zero bookings.
     @Override public List<Event> events() {
         return query("""
             SELECT e.*, s.name, count(b.id) booked, coalesce(sum(b.price),0) revenue
@@ -290,6 +292,7 @@ final class SqliteRepository implements AccountRepository, ScheduleRepository, B
         update("DELETE FROM events WHERE id=?", event.data().id());
     }
 
+    // Restrict roster rows in SQL before any participant details reach the caller.
     @Override public List<Booking> bookings(User viewer) {
         Map<Integer, Event> byId = new HashMap<>();
         for (Event event : events()) byId.put(event.data().id(), event);
