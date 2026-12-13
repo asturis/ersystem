@@ -41,6 +41,7 @@
 <path d="M234 239 H331 M452 294 V345 M775 268 V345 M615 409 H654" stroke="#254659" stroke-width="2" fill="none" />
 <path d="M615 409 l12 -7 12 7 -12 7 Z" stroke="#254659" stroke-width="2" fill="#254659" />
 <path d="M130 129 V157 H452 V196" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M444 184 l8 12 8 -12" stroke="#254659" stroke-width="2" fill="none"/>
 <text x="267" y="229" text-anchor="middle" font-weight="normal">1</text>
 <text x="306" y="229" text-anchor="middle" font-weight="normal">0..*</text>
 <text x="478" y="311" text-anchor="middle" font-weight="normal">0..*</text>
