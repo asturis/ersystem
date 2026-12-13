@@ -9,17 +9,21 @@ ERSystem is a Java 21 and JavaFX desktop app for workshops, lectures and concert
 1. Open the project folder, load [pom.xml](pom.xml) as a Maven project and select JDK 21 as the project SDK.
 2. Wait for Maven to download the dependencies, then run **ERSystem** or [Launcher.main](src/main/java/io/github/asturis/ersystem/Launcher.java).
 
-On Windows, you can also double-click [run.cmd](run.cmd) with JDK 21 configured. The first launch creates sample data in `%USERPROFILE%\.ersystem\events.db`. Changes persist between sessions.
+On Windows, you can also double-click [run.cmd](run.cmd) with JDK 21 configured. On first launch, enter an administrator email and confirm your chosen password (at least eight characters). Local records persist in `%USERPROFILE%\.ersystem\events.db`. Add a speaker before scheduling the first event.
 
-## Demo accounts
+After signing out, choose **Create participant account** or use **Accounts** as administrator to assign a manager. The app generates a case-insensitive login from the first name, adding a suffix when needed (Sam, sam2). Passwords are case-sensitive.
 
-Select a role on the sign-in screen to fill in its credentials. These shared accounts are for local demonstrations with sample data.
+**Upgrading an existing installation** preserves accounts, passwords and bookings. Existing events get a 60-minute duration. If you previously used shared classroom credentials, use **Change password** after signing in and reset other shared passwords in **Accounts** before entering personal data.
 
-| Role | Login | Password | Access |
-| --- | --- | --- | --- |
-| Participant | Sam | Lee | Browse events, reserve tickets and cancel personal bookings |
-| Manager | Morgan | Vale | Manage workshops, prices, bookings and workshop reports |
-| Administrator | admin@example.com | Organize21! | Manage accounts, speakers and all event categories |
+## Demo workspace
+
+Choose a role directly on the opening screen. All three shortcuts share a separate in-memory database with 12 events, 11 speakers and 78 bookings. Sign out to switch roles. Closing the app resets the demo.
+
+| Role | Demo identity | Access |
+| --- | --- | --- |
+| Participant | Sam Lee | Browse events, reserve tickets and cancel personal bookings |
+| Manager | Morgan Vale | Manage workshops, prices, bookings and workshop reports |
+| Administrator | Administrator | Manage accounts, speakers and all event categories |
 
 ## Try a reservation
 
@@ -27,7 +31,7 @@ Select a role on the sign-in screen to fill in its credentials. These shared acc
 2. Select **Reserve a seat**, choose **Student**, confirm the price and note the reference in **My bookings**.
 3. Sign in as **Manager**. Search **Bookings** for the reference, then open **Report** to see occupancy and ticket totals. Cancel the booking to release the seat.
 
-If the sample dates have passed, sign in as **Administrator** and add a future workshop first.
+Select **Administrator** to try adding an event. Set a duration of 1–1,440 minutes. Two events can share a venue or speaker only when their time slots do not overlap.
 
 ## Verification
 
