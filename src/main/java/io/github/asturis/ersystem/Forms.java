@@ -79,8 +79,9 @@ final class Forms {
         var confirmation = new PasswordField();
         password.setPromptText(old == null ? "At least 8 characters" : "Leave blank to keep current password");
         confirmation.setPromptText("Repeat password");
-        var hint = new Label("Your login starts with your first name. A number is added if needed.");
+        var hint = new Label("Login uses the first name, then a number if needed.");
         hint.setWrapText(true);
+        hint.setMinHeight(Region.USE_PREF_SIZE);
         hint.getStyleClass().add("muted");
         form(publicForm ? "Participant account" : old == null ? "Add account" : "Edit account",
                 old == null ? "Create account" : "Save account", () -> {
