@@ -90,8 +90,8 @@ final class Forms {
             String given = first.getText(), family = last.getText(), address = email.getText(), secret = password.getText();
             int index = access.getSelectionModel().getSelectedIndex();
             var scope = index == 0 ? null : Event.Kind.values()[index - 1];
-            return () -> publicForm ? service.register(given, family, address, secret)
-                    : service.manageAccount(old == null ? 0 : old.id(), given, family, address, scope, secret);
+            return () -> publicForm ? service.accounts.register(given, family, address, secret)
+                    : service.accounts.manageAccount(old == null ? 0 : old.id(), given, family, address, scope, secret);
         }, publicForm ? registered : ignored -> {}, new Label("First name"), first, new Label("Last name"), last, new Label("Email"), email, permissions,
                 new Label(old == null ? "Password" : "New password (optional)"), password,
                 new Label("Confirm password"), confirmation, hint);
@@ -105,7 +105,7 @@ final class Forms {
             String old = previous.getText(), next = replacement.getText();
             if (!next.equals(confirm.getText()))
                 throw new ValidationException("The new passwords don’t match.");
-            return () -> { service.changePassword(old, next); return null; };
+            return () -> { service.accounts.changePassword(old, next); return null; };
         }, ignored -> Dialogs.message(stage, "Password updated", "Use your new password at the next sign-in.", false),
                 new Label("Current password"), previous, new Label("New password · at least 8 characters"), replacement,
                 new Label("Repeat new password"), confirm);
@@ -116,13 +116,13 @@ final class Forms {
         form(old == null ? "Add speaker" : "Edit speaker", "Save speaker",
                 ()-> {
                     var speaker = new Speaker(old == null ? 0 : old.id(), name.getText());
-                    return () -> { service.save(speaker); return null; };
+                    return () -> { service.schedule.save(speaker); return null; };
                 }, ignored -> {},
                 new Label("Speaker or performer"), name);
     }
 
     void event(Event old) {
-        jobs.run(service::speakers, people -> eventEditor(old, people));
+        jobs.run(service.schedule::speakers, people -> eventEditor(old, people));
     }
 
     private int whole(String field, TextField input) {
@@ -143,8 +143,8 @@ final class Forms {
         var time = new TextField(d == null ? "18:00" : d.start().toLocalTime().toString());
         time.setPrefColumnCount(6);
         var kind = new ComboBox<Event.Kind>();
-        if (service.current().administrator()) kind.getItems().addAll(Event.Kind.values());
-        else kind.getItems().add(service.current().scope());
+        if (service.accounts.current().administrator()) kind.getItems().addAll(Event.Kind.values());
+        else kind.getItems().add(service.accounts.current().scope());
         kind.setValue(old == null ? kind.getItems().getFirst() : old.kind());
         var speaker = new ComboBox<Speaker>();
         speaker.getItems().setAll(people);
@@ -173,7 +173,7 @@ final class Forms {
                     title.getText(), venue.getText(), day.getValue().atTime(clock), speaker.getValue(),
                     whole("Capacity", seats), cents, d == null ? 0 : d.booked(), d == null ? 0 : d.revenue(),
                     whole("Duration", duration)));
-            return () -> { service.save(event); return null; };
+            return () -> { service.schedule.save(event); return null; };
         }, ignored -> {}, new Label("Event title"), title, new Label("Type and speaker"), new HBox(10, kind, speaker),
                 new Label("Venue"), venue, new Label("Local date and time (HH:mm)"), new HBox(10, day, time),
                 new Label("Duration in minutes"), duration,
@@ -190,7 +190,7 @@ final class Forms {
         var d = event.data();
         form("Reserve a seat", "Confirm reservation", () -> {
             var selected = ticket.getValue();
-            return () -> service.reserve(event, selected);
+            return () -> service.bookings.reserve(event, selected);
         }, ref -> {
             Dialogs.message(stage, "Reservation confirmed  ·  " + ref,
                     d.title() + "  ·  " + total.getText() + "\nFind your ticket in My bookings.", false);

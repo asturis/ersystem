@@ -26,7 +26,7 @@ final class Workspace {
 
     void navigate(String destination) {
         String page = destination;
-        var user = service.current();
+        var user = service.accounts.current();
         var monogram = label("ER", "mark");
         var identity = new HBox(10, monogram, label("ERSystem", "logo"));
         identity.setAlignment(Pos.CENTER_LEFT);
@@ -50,7 +50,7 @@ final class Workspace {
         if (!demo) menu.getChildren().add(pagesView.button("Change password", "nav",
                 () -> new Forms(stage, service, jobs, () -> {}).changePassword()));
         menu.getChildren().add(pagesView.button("Sign out", "nav", () -> {
-            service.logout();
+            service.accounts.logout();
             signOut.run();
         }));
         String description = switch (page) {
@@ -70,8 +70,8 @@ final class Workspace {
         switch (page) {
             case "Events" -> pagesView.events(body, user.staff());
             case "Accounts" -> pagesView.accounts(body);
-            case "Speakers" -> jobs.run(service::events, events -> pagesView.speakers(body, events));
-            case "Report" -> jobs.run(service::events, events -> ReportView.render(body, events));
+            case "Speakers" -> jobs.run(service.schedule::events, events -> pagesView.speakers(body, events));
+            case "Report" -> jobs.run(service.schedule::events, events -> ReportView.render(body, events));
             default -> pagesView.bookings(body, user.staff());
         }
     }

@@ -65,6 +65,11 @@ abstract sealed class Event permits Workshop, Lecture, Concert {
 
     abstract int studentPercent();
 
+    final void requireUpcoming() {
+        if (!data.start().isAfter(LocalDateTime.now()))
+            throw new ValidationException("The event must start in the future.");
+    }
+
     int price(Ticket ticket) {
         return ticket == Ticket.Standard ? data.cents() : (data.cents() * studentPercent() + 50) / 100;
     }

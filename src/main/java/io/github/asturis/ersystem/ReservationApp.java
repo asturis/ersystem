@@ -78,9 +78,9 @@ public final class ReservationApp extends Application {
             if (demoDb == null) demoDb = new SqliteRepository("jdbc:sqlite::memory:", keys);
             var session = new ReservationService(demoDb, demoDb, demoDb);
             switch (role) {
-                case Administrator -> session.login("admin@example.com", keys.admin());
-                case Manager -> session.login("Morgan", keys.manager());
-                case Participant -> session.login("Sam", keys.participant());
+                case Administrator -> session.accounts.login("admin@example.com", keys.admin());
+                case Manager -> session.accounts.login("Morgan", keys.manager());
+                case Participant -> session.accounts.login("Sam", keys.participant());
             }
             return session;
         }, this::workspace);

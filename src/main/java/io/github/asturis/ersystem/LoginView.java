@@ -48,8 +48,8 @@ final class LoginView {
                 return;
             }
             jobs.submit(card, () -> {
-                if (setup) local.setup(identifier, secret);
-                local.login(identifier, secret);
+                if (setup) local.accounts.setup(identifier, secret);
+                local.accounts.login(identifier, secret);
                 return local;
             }, session -> {
                 password.clear();
