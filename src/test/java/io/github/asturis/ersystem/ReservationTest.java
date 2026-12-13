@@ -341,4 +341,21 @@ class ReservationTest {
         var large = details(301);
         assertEquals(large.start().minusMinutes(30), new Concert(large).recommendedArrival());
     }
+
+    @Test void reportRequiresStaffAndRoundsOccupancy() {
+        sam();
+        assertThrows(AccessDenied.class, service.schedule::report);
+        var event = service.schedule.events().getFirst();
+        var confirmation = service.bookings.reserve(event, Event.Ticket.Student);
+        assertEquals(2000, confirmation.cents());
+        assertEquals(event.data().start().minusMinutes(10), confirmation.arrival());
+        assertEquals(confirmation.reference(), service.bookings.bookings().getFirst().reference());
+        admin();
+        var report = service.schedule.report();
+        assertEquals(79, report.seats());
+        assertEquals(140969, report.cents());
+        assertEquals(6, report.events().getFirst().occupancyPercent());
+        assertTrue(report.events().stream().anyMatch(e -> e.occupancyPercent() == 100));
+        assertTrue(report.events().stream().anyMatch(e -> e.occupancyPercent() == 0));
+    }
 }

@@ -71,7 +71,7 @@ final class Workspace {
             case "Events" -> pagesView.events(body, user.staff());
             case "Accounts" -> pagesView.accounts(body);
             case "Speakers" -> jobs.run(service.schedule::events, events -> pagesView.speakers(body, events));
-            case "Report" -> jobs.run(service.schedule::events, events -> ReportView.render(body, events));
+            case "Report" -> jobs.run(service.schedule::report, report -> ReportView.render(body, report));
             default -> pagesView.bookings(body, user.staff());
         }
     }

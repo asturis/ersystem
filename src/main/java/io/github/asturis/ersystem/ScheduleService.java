@@ -12,6 +12,11 @@ final class ScheduleService {
         this.schedule = schedule;
     }
 
+    AttendanceReport report() {
+        if (!accounts.signedIn().staff()) throw new AccessDenied("Staff access required.");
+        return new AttendanceReport(events());
+    }
+
     List<Event> events() {
         var user = accounts.signedIn();
         return schedule.events().stream().filter(e -> !user.staff() || user.manages(e.kind())).toList();

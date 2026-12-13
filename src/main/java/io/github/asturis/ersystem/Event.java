@@ -74,6 +74,11 @@ abstract sealed class Event permits Workshop, Lecture, Concert {
             throw new ValidationException("The event must start in the future.");
     }
 
+    /** Capacity is strictly positive. Add half the divisor to round to a whole percent. */
+    final int occupancyPercent() {
+        return (int) ((100L * data.booked() + data.capacity() / 2) / data.capacity());
+    }
+
     // Round half cents up once, at the same boundary for preview and persistence.
     int price(Ticket ticket) {
         return ticket == Ticket.Standard ? data.cents() : (data.cents() * studentPercent() + 50) / 100;
