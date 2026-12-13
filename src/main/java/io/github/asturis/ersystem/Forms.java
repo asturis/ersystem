@@ -25,7 +25,7 @@ final class Forms {
         this.refresh = refresh;
     }
 
-    private void form(String title, String action, Supplier<Callable<String>> prepare, Consumer<String> success, Node... fields) {
+    private <T> void form(String title, String action, Supplier<Callable<T>> prepare, Consumer<T> success, Node... fields) {
         Dialog<ButtonType> dialog = Dialogs.create(stage, title);
         var pane = dialog.getDialogPane();
         var error = new Label();
@@ -83,7 +83,7 @@ final class Forms {
         hint.setWrapText(true);
         hint.setMinHeight(Region.USE_PREF_SIZE);
         hint.getStyleClass().add("muted");
-        form(publicForm ? "Participant account" : old == null ? "Add account" : "Edit account",
+        this.<String>form(publicForm ? "Participant account" : old == null ? "Add account" : "Edit account",
                 old == null ? "Create account" : "Save account", () -> {
             if (!password.getText().equals(confirmation.getText()))
                 throw new ValidationException("The passwords don’t match. Please try again.");
@@ -188,13 +188,17 @@ final class Forms {
         total.getStyleClass().add("heading");
         ticket.valueProperty().addListener((o, previous, selected) -> total.setText(Event.money(event.price(selected))));
         var d = event.data();
-        form("Reserve a seat", "Confirm reservation", () -> {
+        this.<BookingConfirmed>form("Reserve a seat", "Confirm reservation", () -> {
             var selected = ticket.getValue();
             return () -> service.bookings.reserve(event, selected);
-        }, ref -> {
-            Dialogs.message(stage, "Reservation confirmed  ·  " + ref,
-                    d.title() + "  ·  " + total.getText() + "\nFind your ticket in My bookings.", false);
-        }, new Label(d.title() + "   /   " + d.speaker()), new Label(d.venue() + "  ·  " + TableViews.when(event)),
+        }, this::showConfirmation, new Label(d.title() + "   /   " + d.speaker()), new Label(d.venue() + "  ·  " + TableViews.when(event)),
                 new Label("Ticket type"), ticket, total);
+    }
+
+    private void showConfirmation(BookingConfirmed confirmation) {
+        Dialogs.message(stage, "Reservation confirmed  ·  " + confirmation.reference(),
+                confirmation.title() + "  ·  " + Event.money(confirmation.cents())
+                + "\nSuggested arrival  ·  " + TableViews.DATE.format(confirmation.arrival())
+                + "\nFind your ticket in My bookings.", false);
     }
 }

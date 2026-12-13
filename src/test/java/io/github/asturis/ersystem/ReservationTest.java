@@ -68,7 +68,7 @@ class ReservationTest {
     @Test void persistenceAndCancellation() throws Exception {
         sam();
         Event event = service.schedule.events().getFirst();
-        String reference = service.bookings.reserve(event, Event.Ticket.Student);
+        String reference = service.bookings.reserve(event, Event.Ticket.Student).reference();
         assertThrows(IllegalStateException.class, () -> service.bookings.reserve(event, Event.Ticket.Standard));
         db.close();
         db = new SqliteRepository(url);
@@ -329,5 +329,16 @@ class ReservationTest {
         assertThrows(ValidationException.class, this::admin);
         service.accounts.login("admin@example.com", "ValidNewPass");
         assertTrue(service.accounts.current().administrator());
+    }
+
+    @Test void categoryAdviceHandlesMidnightAndLargeVenues() {
+        var midnight = LocalDateTime.now().plusDays(2).toLocalDate().atStartOfDay();
+        Event.Details small = slot(0, "Room", midnight, db.speakers().getFirst(), 60).data();
+        assertEquals(midnight.minusMinutes(10), new Workshop(small).recommendedArrival());
+        assertEquals(midnight, new Lecture(small).recommendedArrival());
+        var smallConcert = details(300);
+        assertEquals(smallConcert.start().minusMinutes(15), new Concert(smallConcert).recommendedArrival());
+        var large = details(301);
+        assertEquals(large.start().minusMinutes(30), new Concert(large).recommendedArrival());
     }
 }

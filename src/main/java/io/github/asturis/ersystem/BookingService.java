@@ -14,13 +14,14 @@ final class BookingService {
 
     List<Booking> bookings() { return reservations.bookings(accounts.signedIn()); }
 
-    String reserve(Event event, Event.Ticket ticket) {
+    BookingConfirmed reserve(Event event, Event.Ticket ticket) {
         var participant = accounts.signedIn();
         if (participant.staff()) throw new AccessDenied("Use a participant account to book.");
         event.requireUpcoming();
         if (event.available() == 0) throw new ValidationException("This event is full.");
         int id = reservations.reserve(participant, event, ticket);
-        return "ER-%05d".formatted(id);
+        return new BookingConfirmed("ER-%05d".formatted(id), event.data().title(),
+                event.price(ticket), event.recommendedArrival());
     }
 
     void cancel(Booking booking) {

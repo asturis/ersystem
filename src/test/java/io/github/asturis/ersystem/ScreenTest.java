@@ -81,6 +81,9 @@ class ScreenTest {
                 }
                 ready();
                 var confirmation = dialog();
+                assertTrue(confirmation.lookupAll(".label").stream()
+                        .anyMatch(node -> ((Label) node).getText().contains("Suggested arrival")
+                                && ((Label) node).getText().contains("15:50")));
                 modalSnapshot("confirmed", confirmation);
                 ((Button) confirmation.lookupButton(ButtonType.OK)).fire();
                 ready();

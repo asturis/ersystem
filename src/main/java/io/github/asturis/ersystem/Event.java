@@ -34,6 +34,7 @@ abstract sealed class Event permits Workshop, Lecture, Concert {
         }
     }
 
+    // Stable database codes, constructors and editor limits. Pricing and arrival belong to the subtype.
     enum Kind {
         Workshop(30, Workshop::new), Lecture(300, Lecture::new), Concert(2000, Concert::new);
 
@@ -65,11 +66,15 @@ abstract sealed class Event permits Workshop, Lecture, Concert {
 
     abstract int studentPercent();
 
+    /** Suggested arrival is advisory. Only the scheduled start closes booking. */
+    abstract LocalDateTime recommendedArrival();
+
     final void requireUpcoming() {
         if (!data.start().isAfter(LocalDateTime.now()))
             throw new ValidationException("The event must start in the future.");
     }
 
+    // Round half cents up once, at the same boundary for preview and persistence.
     int price(Ticket ticket) {
         return ticket == Ticket.Standard ? data.cents() : (data.cents() * studentPercent() + 50) / 100;
     }
@@ -86,14 +91,26 @@ abstract sealed class Event permits Workshop, Lecture, Concert {
 final class Workshop extends Event {
     Workshop(Details data) { super(data, Kind.Workshop); }
     @Override int studentPercent() { return 80; }
+
+    @Override LocalDateTime recommendedArrival() {
+        // Allow time to collect materials before the instructor starts.
+        return data().start().minusMinutes(10);
+    }
 }
 
 final class Lecture extends Event {
     Lecture(Details data) { super(data, Kind.Lecture); }
     @Override int studentPercent() { return 50; }
+
+    @Override LocalDateTime recommendedArrival() { return data().start(); }
 }
 
 final class Concert extends Event {
     Concert(Details data) { super(data, Kind.Concert); }
     @Override int studentPercent() { return 90; }
+
+    @Override LocalDateTime recommendedArrival() {
+        // Larger venues need a longer entry window.
+        return data().start().minusMinutes(data().capacity() > 300 ? 30 : 15);
+    }
 }

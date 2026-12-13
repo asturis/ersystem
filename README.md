@@ -28,7 +28,7 @@ Choose a role directly on the opening screen. All three shortcuts share a separa
 ## Try a reservation
 
 1. Sign in as **Participant**. Filter by **Seats available** and choose a workshop you haven’t booked.
-2. Select **Reserve a seat**, choose **Student**, confirm the price and note the reference in **My bookings**.
+2. Select **Reserve a seat**, choose **Student**, confirm the price and check the suggested arrival time on the confirmation. Find the reference in **My bookings**.
 3. Sign in as **Manager**. Search **Bookings** for the reference, then open **Report** to see occupancy and ticket totals. Cancel the booking to release the seat.
 
 Select **Administrator** to try adding an event. Set a duration of 1–1,440 minutes. Two events can share a venue or speaker only when their time slots do not overlap.
