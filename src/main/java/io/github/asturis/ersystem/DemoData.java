@@ -69,8 +69,8 @@ final class DemoData {
 
     private static void seedStaffAndSam(AccountRepository accounts, ScheduleRepository schedule, Keys keys) {
         accounts.createAdmin("admin@example.com", keys.admin());
-        accounts.save(new User(0, "Sam Lee", "sam@example.com", "sam", false, null), keys.participant());
-        accounts.save(new User(0, "Morgan Vale", "manager@example.com", "morgan", false, Workshop), keys.manager());
+        accounts.save(User.of(0, "Sam Lee", "sam@example.com", "sam", false, null), keys.participant());
+        accounts.save(User.of(0, "Morgan Vale", "manager@example.com", "morgan", false, Workshop), keys.manager());
         for (String name : List.of("Mila Woods", "Jonas Petrauskas", "North Quartet"))
             schedule.save(new Speaker(0, name));
         var day = LocalDate.now();
@@ -87,7 +87,7 @@ final class DemoData {
     private static User participant(AccountRepository accounts, String name, String email) {
         if (accounts.findByEmail(email) != null) return null;
         String login = name.split(" ", 2)[0].toLowerCase(Locale.ROOT);
-        accounts.save(new User(0, name, email, login, false, null), UUID.randomUUID().toString());
+        accounts.save(User.of(0, name, email, login, false, null), UUID.randomUUID().toString());
         return accounts.findByEmail(email);
     }
 

@@ -15,7 +15,7 @@ final class SqliteAccountRepository implements AccountRepository {
     /** Maps the user columns of a row. Also used by the booking roster query. */
     static User user(ResultSet row) throws SQLException {
         String scope = row.getString("scope");
-        return new User(row.getInt("id"), row.getString("name"), row.getString("email"), row.getString("login"),
+        return User.of(row.getInt("id"), row.getString("name"), row.getString("email"), row.getString("login"),
                 row.getBoolean("organizer"), scope == null ? null : Event.Kind.valueOf(scope));
     }
 

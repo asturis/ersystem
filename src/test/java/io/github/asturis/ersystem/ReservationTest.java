@@ -189,7 +189,7 @@ class ReservationTest {
     @Test void pastEventsAndInvalidPricesAreRejected() {
         admin();
         var d = details(8);
-        var past = new Lecture(new Event.Details(0, "Expired", d.venue(), LocalDateTime.now().minusMinutes(1),
+        var past = new Lecture(new Event.Details(0, "Expired", d.venue(), LocalDateTime.now().minusMinutes(20),
                 d.speaker(), 10, 2500, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> service.schedule.save(past));
         assertThrows(IllegalArgumentException.class, () -> new Event.Details(0, d.title(), d.venue(), d.start(),
@@ -340,6 +340,35 @@ class ReservationTest {
         assertEquals(smallConcert.start().minusMinutes(15), new Concert(smallConcert).recommendedArrival());
         var large = details(301);
         assertEquals(large.start().minusMinutes(30), new Concert(large).recommendedArrival());
+    }
+
+    @Test void bookingDeadlineDependsOnEventType() {
+        var speakers = db.schedule().speakers();
+        var now = LocalDateTime.now().withNano(0);
+        // Stored directly: the schedule service only accepts future events.
+        db.schedule().save(new Workshop(new Event.Details(0, "Soon", "Studio A", now.plusMinutes(90),
+                speakers.get(0), 10, 1000, 0, 0)));
+        db.schedule().save(new Lecture(new Event.Details(0, "Started", "Hall A", now.minusMinutes(5),
+                speakers.get(1), 10, 1000, 0, 0)));
+        db.schedule().save(new Concert(new Event.Details(0, "Playing", "Stage A", now.minusMinutes(5),
+                speakers.get(2), 10, 1000, 0, 0)));
+        sam();
+        var events = service.schedule.events();
+        Event soon = find(events, "Soon"), started = find(events, "Started"), playing = find(events, "Playing");
+        assertFalse(soon.bookable());
+        var error = assertThrows(ValidationException.class, () -> service.bookings.reserve(soon, Event.Ticket.Standard));
+        assertTrue(error.getMessage().contains("two hours"));
+        assertTrue(started.bookable());
+        assertEquals("ER-", service.bookings.reserve(started, Event.Ticket.Student).reference().substring(0, 3));
+        assertFalse(playing.bookable());
+        assertThrows(ValidationException.class, () -> service.bookings.reserve(playing, Event.Ticket.Standard));
+        assertEquals(now.plusMinutes(90).minusHours(2), soon.bookingDeadline());
+        assertEquals(started.data().start().plusMinutes(15), started.bookingDeadline());
+        assertEquals(playing.data().start(), playing.bookingDeadline());
+    }
+
+    private static Event find(java.util.List<Event> events, String title) {
+        return events.stream().filter(e -> e.data().title().equals(title)).findFirst().orElseThrow();
     }
 
     @Test void reportRequiresStaffAndRoundsOccupancy() {

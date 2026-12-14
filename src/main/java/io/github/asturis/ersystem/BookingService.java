@@ -33,13 +33,13 @@ final class BookingService {
     /**
      * Books one seat for the signed-in participant.
      * @throws AccessDenied for staff accounts
-     * @throws ValidationException if the event has started or is full
+     * @throws ValidationException if booking for this event type has closed or the event is full
      * @throws Conflict if the offer changed or the participant already holds a ticket
      */
     BookingConfirmed reserve(Event event, Event.Ticket ticket) {
         var participant = accounts.signedIn();
-        if (participant.staff()) throw new AccessDenied("Use a participant account to book.");
-        event.requireUpcoming();
+        if (!participant.canBook()) throw new AccessDenied("Use a participant account to book.");
+        event.requireBookable();
         if (event.available() == 0) throw new ValidationException("This event is full.");
         int id = reservations.reserve(participant, event, ticket);
         var confirmed = new BookingConfirmed(Booking.reference(id), event.data().title(),

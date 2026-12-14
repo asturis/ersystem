@@ -60,7 +60,7 @@ final class AccountService {
         } else {
             for (int suffix = 2; taken.contains(login); suffix++) login = base + suffix;
         }
-        users.save(new User(id, first + " " + last, email, login, false, scope),
+        users.save(User.of(id, first + " " + last, email, login, false, scope),
                 keepPassword ? null : password);
         return login == null ? email : login;
     }

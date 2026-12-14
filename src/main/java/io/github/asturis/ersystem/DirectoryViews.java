@@ -6,7 +6,6 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import java.util.*;
 import java.util.function.*;
-import java.time.LocalDateTime;
 
 final class DirectoryViews extends TableViews {
     private final ReservationService service;
@@ -41,9 +40,9 @@ final class DirectoryViews extends TableViews {
         list(body, t, service.schedule::events, "Search events, venues or speakers",
                 e -> e.data().title() + " " + e.data().venue() + " " + e.data().speaker(),
                 options,
-                (e, f) -> (admin || e.data().start().isAfter(LocalDateTime.now())) &&
+                (e, f) -> (admin || e.bookable()) &&
                         (f.equals("All types") || f.equals(e.kind().name()) ||
-                                f.equals("Seats available") && e.available() > 0 && e.data().start().isAfter(LocalDateTime.now())),
+                                f.equals("Seats available") && e.available() > 0 && e.bookable()),
                 actions.toArray(Button[]::new));
     }
 

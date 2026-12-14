@@ -42,12 +42,7 @@ final class Workspace {
         var menu = new VBox(4, identity, label(demo ? "Demo · resets on exit" : "Local workspace", "role"));
         menu.getStyleClass().add("menu");
         menu.setPrefWidth(210);
-        var pages = switch (user.role()) {
-            case Administrator -> List.of("Events", "Bookings", "Speakers", "Accounts", "Report");
-            case Manager -> List.of("Events", "Bookings", "Report");
-            case Participant -> List.of("Events", "My bookings");
-        };
-        for (String name : pages) {
+        for (String name : user.pages()) {
             var item = pagesView.button(name, page.equals(name) ? "active" : "nav", () -> navigate(name));
             item.setGraphic(icon(name));
             item.setMaxWidth(Double.MAX_VALUE);
@@ -56,7 +51,7 @@ final class Workspace {
         var spring = new Region();
         VBox.setVgrow(spring, Priority.ALWAYS);
         String roleName = user.scope() == null ? user.role().name() : "Manager · " + user.scope();
-        menu.getChildren().addAll(spring, notice, new Separator(), label(user.name(), "account"), label(roleName, "subtitle"));
+        menu.getChildren().addAll(spring, notice, new Separator(), label(user.name(), "account"), label(user.label(), "subtitle"));
         if (!demo) menu.getChildren().add(pagesView.button("Change password", "nav",
                 () -> new Forms(stage, service, jobs, () -> {}).changePassword()));
         menu.getChildren().add(pagesView.button("Sign out", "nav", () -> {

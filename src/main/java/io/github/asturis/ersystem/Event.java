@@ -66,8 +66,23 @@ abstract sealed class Event permits Workshop, Lecture, Concert {
 
     abstract int studentPercent();
 
-    /** Suggested arrival is advisory. Only the scheduled start closes booking. */
+    /** Suggested arrival is advisory. {@link #bookingDeadline()} decides when booking closes. */
     abstract LocalDateTime recommendedArrival();
+
+    /** Last moment a seat can be reserved. Each type applies its own admission rule. */
+    abstract LocalDateTime bookingDeadline();
+
+    /** @return true while new reservations are accepted. */
+    final boolean bookable() {
+        return LocalDateTime.now().isBefore(bookingDeadline());
+    }
+
+    final void requireBookable() {
+        if (!bookable()) throw new ValidationException(closedMessage());
+    }
+
+    /** Explains to the participant why booking has closed. */
+    abstract String closedMessage();
 
     final void requireUpcoming() {
         if (!data.start().isAfter(LocalDateTime.now()))
@@ -101,6 +116,13 @@ final class Workshop extends Event {
         // Allow time to collect materials before the instructor starts.
         return data().start().minusMinutes(10);
     }
+
+    // Materials are prepared for the confirmed group, so the list closes two hours early.
+    @Override LocalDateTime bookingDeadline() { return data().start().minusHours(2); }
+
+    @Override String closedMessage() {
+        return "Workshop booking closes two hours before the start so materials can be prepared.";
+    }
 }
 
 final class Lecture extends Event {
@@ -108,6 +130,13 @@ final class Lecture extends Event {
     @Override int studentPercent() { return 50; }
 
     @Override LocalDateTime recommendedArrival() { return data().start(); }
+
+    // Lectures admit latecomers, so registration stays open for the first 15 minutes.
+    @Override LocalDateTime bookingDeadline() { return data().start().plusMinutes(15); }
+
+    @Override String closedMessage() {
+        return "Registration for this lecture closed 15 minutes after the start.";
+    }
 }
 
 final class Concert extends Event {
@@ -118,4 +147,9 @@ final class Concert extends Event {
         // Larger venues need a longer entry window.
         return data().start().minusMinutes(data().capacity() > 300 ? 30 : 15);
     }
+
+    // No admission once the performance has started.
+    @Override LocalDateTime bookingDeadline() { return data().start(); }
+
+    @Override String closedMessage() { return "Ticket sales close when the concert starts."; }
 }

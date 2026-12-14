@@ -11,8 +11,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * repository interfaces, which shows the dependency inversion and lets a storage failure be simulated.
  */
 class ServiceTest {
-    private static final User SAM = new User(1, "Sam Lee", "sam@example.com", "sam", false, null);
-    private static final User ADMIN = new User(2, "Administrator", "admin@example.com", null, true, null);
+    private static final User SAM = User.of(1, "Sam Lee", "sam@example.com", "sam", false, null);
+    private static final User ADMIN = User.of(2, "Administrator", "admin@example.com", null, true, null);
     private static final Speaker ADA = new Speaker(1, "Ada Brooks");
 
     private final MemoryAccounts accounts = new MemoryAccounts();
@@ -94,6 +94,21 @@ class ServiceTest {
         service.accounts.login("admin@example.com", "secret");
         assertThrows(AccessDenied.class, () -> service.bookings.reserve(event, Event.Ticket.Standard));
         assertTrue(notices.isEmpty());
+    }
+
+    @Test void eachRoleTypeAnswersItsOwnPermissions() {
+        var manager = User.of(3, "Morgan Vale", "m@example.com", "morgan", false, Event.Kind.Workshop);
+        assertInstanceOf(Administrator.class, ADMIN);
+        assertInstanceOf(Manager.class, manager);
+        assertInstanceOf(Participant.class, SAM);
+        assertEquals(List.of("Events", "Bookings", "Speakers", "Accounts", "Report"), ADMIN.pages());
+        assertEquals(List.of("Events", "Bookings", "Report"), manager.pages());
+        assertEquals(List.of("Events", "My bookings"), SAM.pages());
+        assertEquals("Manager · Workshop", manager.label());
+        assertTrue(SAM.canBook() && !manager.canBook() && !ADMIN.canBook());
+        assertTrue(manager.manages(Event.Kind.Workshop) && !manager.manages(Event.Kind.Concert));
+        assertTrue(ADMIN.manages(Event.Kind.Concert) && !SAM.manages(Event.Kind.Lecture));
+        assertThrows(ValidationException.class, () -> new Manager(4, "No Scope", "n@example.com", "no", null));
     }
 
     @Test void unexpectedErrorsGetAGenericMessage() {
