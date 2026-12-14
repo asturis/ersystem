@@ -187,7 +187,7 @@ erDiagram
 
 Each event has one speaker or performing group. ScheduleService checks each proposed interval against the schedule. Version 4 adds minutes and insert/update triggers. An event may start exactly when another ends. A unique event and participant pair prevents duplicate reservations. SQLite triggers reject full events and capacity reductions below confirmed attendance. Cancellation deletes the booking. Its reference cannot be reused because the booking ID increments monotonically.
 
-The organizer flag marks the administrator. Manager accounts have a scope equal to one of the three event kinds. Participants have neither administrator access nor an assignment. The service and booking query enforce these distinctions. The administrator manages users through AccountService.manageAccount. The login column stores a normalized first name with an optional numeric suffix or stays null for legacy email logins.
+In code, User is a sealed interface implemented by the Administrator, Manager and Participant records. The organizer flag marks the administrator. Manager accounts have a scope equal to one of the three event kinds. Participants have neither administrator access nor an assignment. The service and booking query enforce these distinctions. The administrator manages users through AccountService.manageAccount. The login column stores a normalized first name with an optional numeric suffix or stays null for legacy email logins.
 
 ## Pricing decisions
 
@@ -198,6 +198,8 @@ The organizer flag marks the administrator. Manager accounts have a scope equal 
 | Concert | 2,000 | 10% |
 
 These are application defaults chosen for the demonstration. Administrators and assigned managers set the actual capacity within the limit and a standard price of €0 to €10,000. Integer cents avoid floating-point rounding. Student rates round to the nearest cent, with half cents rounded up. A booking stores the agreed amount, so editing the standard price leaves earlier tickets unchanged.
+
+Booking deadlines differ by type: workshops close two hours before the start so materials can be prepared, lectures accept latecomers for 15 minutes after the start and concerts close at the start. Cancellation always closes at the start.
 
 Arrival guidance is optional. Workshops recommend arriving ten minutes before the start. Lectures use the start time. Concerts allow fifteen minutes for admission up to 300 seats and thirty above that threshold. The booking cutoff remains the scheduled start.
 
@@ -217,6 +219,8 @@ Arrival guidance is optional. Workshops recommend arriving ten minutes before th
 | Forms.showConfirmation | Handle the immutable BookingConfirmed result in the initiating JavaFX window. |
 | ScheduleService.report, Event.occupancyPercent | Restrict reports to staff, calculate percentages and supply AttendanceReport with the visible events. |
 | Event.recommendedArrival | Dispatch workshop preparation, lecture start or concert entry advice. |
+| Event.bookingDeadline, bookable, requireBookable | Close workshop bookings two hours early, keep lectures open 15 minutes after the start and close concerts at the start. |
+| User.of, pages, canBook, manages, label | Build the Administrator, Manager or Participant record and let each role answer its own permissions and menu. |
 | SqliteDatabase.migrate, createSchema, update, query | Upgrade the database by version, run parameterized statements and translate SQLite errors into Conflict or StorageException. |
 | SqliteScheduleRepository.events, speakers, SqliteBookingRepository.bookings, seatsLeft | Aggregate attendance and ticket value, scope booking visibility and retrieve the speaker directory. |
 | Sqlite*Repository.save, delete, reserve, cancel | Persist edits, refuse deleting events with bookings and store or release reservations. |
@@ -229,7 +233,7 @@ Arrival guidance is optional. Workshops recommend arriving ten minutes before th
 
 ## Test coverage
 
-The full run contains 21 ReservationTest cases, 9 ServiceTest cases and a ScreenTest walkthrough (31 tests). ServiceTest uses in-memory test doubles for all three repositories: it checks the published notices, a simulated StorageException that produces no booking or notice, a failing listener that cannot undo a booking, and CSV quoting. ReservationTest exercises pricing and limits, invalid credentials, role checks, speaker and event changes, duplicate and stale reservations, restricted deletion, reopening the database, cancellation and report totals. Additional tests cover version 3 upgrades, overlap boundaries, changed manager access, password changes, duplicate logins and first-run isolation. ScreenTest signs in with all three roles, confirms a student ticket through a modal dialog, visits the roster and report, and saves an event. Additional checks cover rollback after a forced SQLite error, one-time seeding, stale ticket offers, past dates, filter updates and price changes. The [illustrated manual](ERSystem.pdf#page=11) shows the same workflow.
+The full run contains 22 ReservationTest cases, 10 ServiceTest cases and 4 ScreenTest cases (36 tests). ScreenTest covers the walkthrough, first-run setup validation, sign-in and menus for every role, and event-editor validation. ServiceTest uses in-memory test doubles for all three repositories: it checks the published notices, a simulated StorageException that produces no booking or notice, a failing listener that cannot undo a booking, and CSV quoting. ReservationTest exercises pricing and limits, invalid credentials, role checks, speaker and event changes, duplicate and stale reservations, restricted deletion, reopening the database, cancellation and report totals. Additional tests cover version 3 upgrades, overlap boundaries, changed manager access, password changes, duplicate logins and first-run isolation. ScreenTest signs in with all three roles, confirms a student ticket through a modal dialog, visits the roster and report, and saves an event. Additional checks cover rollback after a forced SQLite error, one-time seeding, stale ticket offers, past dates, filter updates and price changes. The [illustrated manual](ERSystem.pdf#page=11) shows the same workflow.
 
 ## Notifications and logging
 

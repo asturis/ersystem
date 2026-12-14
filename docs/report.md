@@ -61,7 +61,7 @@ AppLog writes stack traces and JDBC causes to a rotating file in the .ersystem f
 
 ## 3. Verification
 
-The Java 21 run passed 21 domain and database checks, 9 service checks with in-memory repositories and the JavaFX walkthrough (31 tests).
+The Java 21 run passed 22 domain and database checks, 10 service checks with in-memory repositories and 4 JavaFX checks (36 tests).
 
 | Risk | Experiment | Expected and observed result |
 |---|---|---|
@@ -80,6 +80,8 @@ The Java 21 run passed 21 domain and database checks, 9 service checks with in-m
 | Notifications | Take the last of two seats, then cancel | BookingConfirmed and EventSoldOut, then BookingCancelled |
 | Storage failure | Repository double throws StorageException on reserve | Message “Database busy. Please retry.”, no booking and no notice |
 | Report export | Title with a comma, quotes and a leading equals sign | Quoted cell, neutralized formula, totals line |
+| Booking deadlines | Workshop in 90 minutes, lecture started 5 minutes ago, concert started | Workshop refused, lecture booked, concert refused |
+| Login screens | Wrong password, mismatched setup passwords, each role signs in | Error shown on the same form, each role sees only its own menu |
 
 A clean fixture contains 12 events, 11 speakers and 78 bookings with a combined ticket value of €1,389.69. Reserving a student seat for Printmaking studio adds exactly €20.00. The illustrated report then shows 79 seats and €1,409.69. The figures in an existing installation depend on its prior data.
 

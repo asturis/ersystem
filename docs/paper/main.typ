@@ -33,6 +33,23 @@ A workshop has one place left. Two participants can open the same offer before e
 
 #diagram("use", [Main use cases by access level])
 
+*Assignment.* Topic 07, event and conference registration: an Event base class with Workshop, Lecture and Concert subtypes that differ in capacity limits and pricing, with participants, speakers, ticket types and registration confirmation. The common requirements are at least four to five database tables, a hierarchy of three or more classes, at least one programming interface, four dialog forms, persistent storage, roles with login, CRUD, search and filtering, a report and input validation (Liubinas, 2026, slides 12, 13 and 25). Table 1 shows where each requirement is met.
+
+#tbl(caption: [Assignment requirements and their implementation], table(
+  columns: (30%, 70%),
+  table.header([Requirement], [Implementation in ERSystem]),
+  [4–5 tables], [users, speakers, events, ticket_types and bookings, with primary and foreign keys],
+  [3+ class hierarchy], [Event → Workshop, Lecture, Concert; User → Administrator, Manager, Participant; ReservationException → AccessDenied, Conflict, StorageException],
+  [Interfaces], [AccountRepository, ScheduleRepository, BookingRepository, BookingListener, sealed User and BookingNotice],
+  [4 dialog forms], [Account, change password, speaker, event and reservation forms],
+  [Roles and login], [Administrator, manager per event type and participant; generated logins; PBKDF2 hashes],
+  [CRUD], [Events, speakers, accounts and bookings],
+  [Search and filtering], [Text search with type, role, ticket or availability filters on every list],
+  [Report], [Occupancy and ticket value per event, totals and CSV export],
+  [Validation], [Event.Details, form parsing, AccountService and database constraints],
+  [Topic behaviour], [Capacity limit, student rate, arrival advice and booking deadline per event type; confirmation reference and booking notices],
+))
+
 = System design
 == Architecture and responsibilities
 
@@ -55,7 +72,9 @@ The abstract class Event encapsulates a category and immutable Details in privat
 
 #diagram("classes", [Core classes, associations, inheritance and interface implementation])
 
-*Inheritance and polymorphism.* Event.Kind stores the database code, seat limit and constructor. Event enforces that limit and defines price. Each subclass supplies its own student rate and recommendedArrival. A workshop allows ten minutes for materials. A lecture uses its start time. A concert allows fifteen minutes for entry, or thirty when capacity exceeds 300. These are project recommendations. Booking closes at the actual start.
+*Inheritance and polymorphism.* Event.Kind stores the database code, seat limit and constructor. Event enforces that limit and defines price. Each subclass supplies its own student rate and recommendedArrival. A workshop allows ten minutes for materials. A lecture uses its start time. A concert allows fifteen minutes for entry, or thirty when capacity exceeds 300. These are project recommendations. Each subclass also sets its own bookingDeadline. Workshop bookings close two hours before the start so materials can be prepared. Lectures admit latecomers, so registration stays open for 15 minutes after the start. Concert sales close at the start. BookingService calls requireBookable without knowing the type, and the participant event list hides events whose deadline has passed. Cancellation always closes at the start.
+
+*Roles as types.* User is a sealed interface with three record implementations: Administrator, Manager and Participant. Each answers pages, canBook, manages and label itself. Workspace builds the menu from user.pages(), and BookingService refuses staff through canBook, so adding a role means adding one type rather than editing switch statements. The factory User.of selects the subtype from the stored administrator flag and manager assignment.
 
 The form calls the same two methods on every Event. Students pay 80% for workshops, 50% for lectures and 90% for concerts. For a €10.01 lecture, the 50% rate gives 500.5 cents. Adding 50 before integer division by 100 rounds the result to €5.01.
 
@@ -66,7 +85,7 @@ The SQLite file contains five tables. A speaker may present several events. Each
 
 #diagram("er", [Entity relationships and uniqueness constraints])
 
-*Normalization.* The users table holds each email once. An event refers to one speaker by key, so a name correction needs one update. The booking links a participant, event and ticket type. Its price describes that particular agreement. Replacing it with the event’s current price would change the value of previously issued tickets.
+*Normalization.* The users table holds each email once. An event refers to one speaker by key, so a name correction needs one update. The booking links a participant, event and ticket type. Its price describes that particular agreement. Replacing it with the event’s current price would change the value of previously issued tickets. The ticket_types table is a reference table. Its foreign key restricts bookings.ticket to the values the application prices, Standard and Student, so a misspelt or retired category cannot be stored. Adding a category is one row plus a pricing rule in Event.price.
 
 *Integrity.* A CHECK constraint requires positive capacity. NOT NULL makes the participant, event, ticket type and agreed price mandatory. UNIQUE prevents a second booking for the same participant and event. Foreign keys block deletion of a speaker with scheduled events or a user with tickets. Two triggers check seat availability on insertion and reject capacity reductions below attendance. Two more triggers reject overlapping use of a venue or speaker. Each connection enables foreign keys. A trigger can abort a conflicting statement (SQLite, n.d.-a, n.d.-b).
 
@@ -74,10 +93,26 @@ The SQLite file contains five tables. A speaker may present several events. Each
 
 #align(center)[#raw("count(b.id) booked, coalesce(sum(b.price),0) revenue")]
 
+Table 2 shows rows from a new demo database. The Bookbinding student tickets store 1,516 cents, which is (1,895 × 80 + 50) / 100 with integer division. The administrator has no login and signs in with the email address. Morgan’s scope column makes the account a workshop manager.
+
+#tbl(caption: [Sample rows from the events, bookings and users tables], table(
+  columns: 6, align: left, inset: 4pt,
+  table.header([events.id], [title], [kind], [start], [capacity], [cents]),
+  [1], [Printmaking studio], [Workshop], [2026-12-19T16:00], [16], [2500],
+  [5], [Wheel throwing], [Workshop], [2026-12-21T11:00], [8], [3200],
+  [2], [Cities after dark], [Lecture], [2026-12-22T18:30], [120], [1000],
+  table.header(level: 2, [*bookings.id*], [*participant*], [*event_id*], [*ticket*], [*price*], []),
+  [32], [12], [7], [Student], [1516], [],
+  [33], [13], [7], [Standard], [1895], [],
+  table.header(level: 2, [*users.id*], [*name*], [*login*], [*organizer*], [*scope*], []),
+  [1], [Administrator], [NULL], [1], [NULL], [],
+  [3], [Morgan Vale], [morgan], [0], [Workshop], [],
+))
+
 = Implementation and verification
 == Method responsibilities and failure handling
 
-Table 1 follows the main operations from login to confirmation. AccountService.signedIn checks the stored role on each protected operation. ScheduleService checks the saved and proposed category so a manager cannot claim an event by changing its type.
+Table 3 follows the main operations from login to confirmation. AccountService.signedIn checks the stored role on each protected operation. ScheduleService checks the saved and proposed category so a manager cannot claim an event by changing its type.
 
 #tbl(caption: [Selected methods and their observable effects], table(
   columns: (43%, 57%),
@@ -108,7 +143,11 @@ Table 1 follows the main operations from login to confirmation. AccountService.s
 
 == Verification and results
 
-On Java 21, all 31 JUnit 5 tests passed with no failures, errors or skipped tests. ReservationTest contains 21 domain and SQLite tests. ServiceTest contains 9 service tests that use in-memory repositories. ScreenTest drives the JavaFX controls using disposable databases.
+On Java 21, all 36 JUnit 5 tests passed with no failures, errors or skipped tests. ReservationTest contains 22 domain and SQLite tests. ServiceTest contains 10 service tests that use in-memory repositories. ScreenTest contains 4 JavaFX tests using disposable databases: the full walkthrough, administrator setup, sign-in for each role and event-editor validation.
+
+*Booking deadlines.* A workshop starting in 90 minutes refused a booking with the two-hour message. A lecture that had started five minutes earlier accepted one. A concert that had started refused it.
+
+*Screens and login.* Mismatched setup passwords and a seven-character password kept the setup form open with the matching message. A wrong password showed “Incorrect login or password.” and stayed on the sign-in screen. The administrator, a lecture manager and a participant each saw only their own menu pages. In the event editor, 25:00 and a negative price produced field messages while the typed title stayed in place. The corrected form saved the event.
 
 *Notifications and failures.* Taking the second of two seats published BookingConfirmed and then EventSoldOut. Cancelling published BookingCancelled. When the test repository raised a StorageException, the participant saw “Database busy. Please retry.”, and no booking or notice was produced. A listener that threw an exception was logged, and the booking was still stored. An unsubscribed listener received nothing.
 
@@ -154,7 +193,7 @@ In IntelliJ IDEA open pom.xml, choose JDK 21 and run *ERSystem*. Enter an email 
     The first name becomes the login in lowercase. If sam is taken, the next Sam receives sam2. Use the displayed login and case-sensitive password. Choose *Change password* in the local sidebar to replace it.]
   })), caption: [Local sign-in and participant registration])
 
-Search *Events* by title, venue or speaker. Filter by *Seats available*. Select a row and press *Reserve a seat*. Choose the ticket type, check the price and press *Confirm reservation*. Reopen *Events* if the offer changed.
+Search *Events* by title, venue or speaker. Filter by *Seats available*. Select a row and press *Reserve a seat*. Choose the ticket type, check the price and press *Confirm reservation*. Reopen *Events* if the offer changed. Workshop booking closes two hours before the start. Lectures accept registrations until 15 minutes after the start, and concerts until the start.
 
 #fig(grid(columns: (1fr, 1fr), gutter: 9pt,
   image("../images/reserve.png", width: 88%), image("../images/confirmed.png", width: 100%)),
@@ -214,7 +253,7 @@ Sign in with the administrator email. In *Accounts*, select *+ Add account*. Ent
 
 *Reproducing the demonstration.* Restart the application to get a fresh demo. Select *Participant* and reserve a student ticket for Printmaking studio. Sign out and choose *Administrator*. Figure 10 shows the result. One seat out of 16 produces 6.25% occupancy, displayed as 6%.
 
-Add an empty workshop as administrator. Sign out and select *Manager*. Find the ticket by reference and cancel it. Compare the manager’s report with the administrator’s report. Table 2 records the expected sequence from the automated walkthrough.
+Add an empty workshop as administrator. Sign out and select *Manager*. Find the ticket by reference and cancel it. Compare the manager’s report with the administrator’s report. Table 4 records the expected sequence from the automated walkthrough.
 
 #tbl(caption: [Attendance and ticket value by role and action], table(
   columns: (48%, 15%, 14%, 23%),

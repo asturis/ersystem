@@ -58,8 +58,8 @@
 <text x="630" y="558" text-anchor="start" font-weight="normal">onNotice(BookingNotice)</text>
 <path d="M618 520 H589 m10 -7 l-10 7 10 7" stroke="#254659" stroke-width="2" fill="none" />
 <rect x="4" y="599" width="210" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="600" width="208" height="36" fill="#e1edef"/>
-<text x="109" y="624" text-anchor="middle" font-weight="bold">User</text>
-<text x="16" y="660" text-anchor="start" font-weight="normal">role(), manages()</text>
+<text x="109" y="624" text-anchor="middle" font-weight="bold">«sealed» User</text>
+<text x="16" y="660" text-anchor="start" font-weight="normal">pages(), canBook()</text>
 <rect x="4" y="718" width="210" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="719" width="208" height="36" fill="#e1edef"/>
 <text x="109" y="743" text-anchor="middle" font-weight="bold">Booking</text>
 <text x="16" y="779" text-anchor="start" font-weight="normal">ticket, cents</text>
@@ -75,7 +75,7 @@
 <text x="297" y="701" text-anchor="start" font-weight="normal">price(), studentPercent()</text>
 <text x="297" y="727" text-anchor="start" font-weight="normal">recommendedArrival()</text>
 <text x="297" y="753" text-anchor="start" font-weight="normal">available(), occupancyPercent()</text>
-<text x="297" y="779" text-anchor="start" font-weight="normal">requireUpcoming()</text>
+<text x="297" y="779" text-anchor="start" font-weight="normal">bookingDeadline()</text>
 <rect x="680" y="599" width="215" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="681" y="600" width="213" height="36" fill="#e1edef"/>
 <text x="787.5" y="624" text-anchor="middle" font-weight="bold">Speaker</text>
 <text x="692" y="660" text-anchor="start" font-weight="normal">id, name</text>
@@ -89,14 +89,14 @@
 <rect x="4" y="851" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="852" width="276" height="36" fill="#e1edef"/>
 <text x="143" y="876" text-anchor="middle" font-weight="bold">Workshop</text>
 <text x="16" y="912" text-anchor="start" font-weight="normal">studentPercent() = 80</text>
-<text x="16" y="938" text-anchor="start" font-weight="normal">Arrival 10 min early</text>
+<text x="16" y="938" text-anchor="start" font-weight="normal">Closes 2 h before start</text>
 <rect x="311" y="851" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="312" y="852" width="276" height="36" fill="#e1edef"/>
 <text x="450" y="876" text-anchor="middle" font-weight="bold">Lecture</text>
 <text x="323" y="912" text-anchor="start" font-weight="normal">studentPercent() = 50</text>
-<text x="323" y="938" text-anchor="start" font-weight="normal">Arrival at start</text>
+<text x="323" y="938" text-anchor="start" font-weight="normal">Closes 15 min after start</text>
 <rect x="618" y="851" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="619" y="852" width="276" height="36" fill="#e1edef"/>
 <text x="757" y="876" text-anchor="middle" font-weight="bold">Concert</text>
 <text x="630" y="912" text-anchor="start" font-weight="normal">studentPercent() = 90</text>
-<text x="630" y="938" text-anchor="start" font-weight="normal">Arrival 15 or 30 min early</text>
+<text x="630" y="938" text-anchor="start" font-weight="normal">Closes at start</text>
 <path d="M143 851 V842 H757 V851 M450 851 V804" stroke="#254659" stroke-width="2" fill="none" />
 <path d="M450 790 l-8 14 h16 Z" stroke="#254659" stroke-width="2" fill="white" /></g></svg>

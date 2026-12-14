@@ -35,6 +35,20 @@ Select **Administrator** to try adding an event. Set a duration of 1–1,440 min
 
 ## Verification
 
-With `JAVA_HOME` set to JDK 21, run `.\mvnw.cmd test` for the 30 JUnit 5 domain, database and service tests. Run `.\mvnw.cmd "-Dscreens=true" package` on a desktop to include the JavaFX walkthrough and regenerate the screenshots. Tests use disposable databases.
+With `JAVA_HOME` set to JDK 21, run `.\mvnw.cmd test` for the 32 JUnit 5 domain, database and service tests. Run `.\mvnw.cmd "-Dscreens=true" package` on a desktop to include the JavaFX walkthrough and regenerate the screenshots. Tests use disposable databases.
+
+## Requirements mapping
+
+| Requirement (slides 12, 13, 25) | Where |
+| --- | --- |
+| 4–5 tables | users, speakers, events, ticket_types, bookings ([SqliteDatabase](src/main/java/io/github/asturis/ersystem/SqliteDatabase.java)) |
+| Hierarchy of 3+ classes | `Event` → `Workshop`, `Lecture`, `Concert`; `User` → `Administrator`, `Manager`, `Participant` |
+| Interfaces | `AccountRepository`, `ScheduleRepository`, `BookingRepository`, `BookingListener` |
+| 4 dialog forms | account, change password, speaker, event, reservation ([Forms](src/main/java/io/github/asturis/ersystem/Forms.java)) |
+| Roles and login | `AccountService`, `LoginView`, generated logins, PBKDF2 |
+| CRUD, search, filter | Events, Speakers, Accounts, Bookings lists |
+| Report | Report page with totals and CSV export |
+| Validation | `Event.Details`, `Forms`, `AccountService`, SQL constraints |
+| Topic behaviour | per-type capacity, student rate, arrival advice and booking deadline; confirmation reference and notices |
 
 [Practice report and illustrated manual](docs/ERSystem.pdf) · [Architecture and diagrams](docs/design.md) · [Typst source](docs/paper/main.typ)
