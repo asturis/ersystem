@@ -18,9 +18,7 @@
 
 #part[Introduction]
 
-A workshop has one place left. Two participants see it before either confirms. If both forms simply subtract one from the displayed number, both people may receive a ticket. The same problem arises when an organizer changes a price after a participant has opened the form. Which price should the system record?
-
-ERSystem treats a confirmed booking as the evidence that a seat was taken. The participant’s reference, the manager’s roster and the administrator’s figures all come from that record. This report follows one student ticket through those three views.
+A workshop has one place left. Two participants can open the same offer before either confirms. Meanwhile, an organizer can change the price. A correct reservation system must decide who gets the place, preserve the agreed amount and show the same result in the personal ticket, staff roster and attendance report.
 
 *Aim.* To develop a Java 21 desktop application that keeps the event schedule, personal reservations and attendance report consistent across three access levels.
 
@@ -38,32 +36,28 @@ ERSystem treats a confirmed booking as the evidence that a seat was taken. The p
 = System design
 == Architecture and responsibilities
 
-Figure 2 traces a reservation from the JavaFX form to SQLite. Forms.reserve displays a price for the selected ticket. ReservationService checks the participant’s role and the event time. SqliteRepository sends a parameterized statement through JDBC. Only a successful write returns the reference shown to the participant.
+Figure 2 follows a request from a JavaFX form to SQLite. The user interface captures the ticket selection. BookingService checks the participant and the event. SqliteRepository submits a parameterized statement through JDBC.
 
 #diagram("architecture", [Layer dependencies and persistence interfaces])
 
-*Dependency inversion.* ReservationService receives three interfaces through its constructor. AccountRepository handles identities, ScheduleRepository handles events and speakers, and BookingRepository handles tickets. ReservationApp supplies one SqliteRepository per workspace. A change to a JDBC query therefore stays outside the service and the forms.
+*Dependency inversion.* ReservationService assembles three services for one workspace. AccountService receives AccountRepository, ScheduleService receives ScheduleRepository and BookingService receives BookingRepository. The latter two share the same AccountService. ReservationApp supplies the SQLite implementation. None of the three services imports JDBC or JavaFX.
 
-*Single responsibility.* Workspace builds the menu for the signed-in role. DirectoryViews defines the columns and filters. ReportView calculates occupancy. The service enforces permissions even when an operation is invoked directly in a test.
+*Single responsibility.* AccountService authenticates users and checks roles. ScheduleService checks assignments and timetable conflicts. BookingService controls confirmation and cancellation. AttendanceReport derives totals from one authorized list. Event.occupancyPercent rounds each row. ReportView renders those results.
 
-*Threading and shutdown.* The launcher opens the local database in init. FxJobs.submit runs JDBC operations and password hashing on one worker. JavaFX Task handlers restore the controls and display results on the UI thread. On exit, stop queues connection closure after pending work.
+*Events and threading.* FxJobs runs database calls on one worker. After insertion, BookingService returns an immutable BookingConfirmed event. The JavaFX Task success handler delivers it to Forms.showConfirmation in the initiating window. Failed inserts follow the error handler and produce no confirmation.
 
-*Startup failures.* If opening the file fails, start displays a standard alert and exits. A missing stylesheet leaves the default JavaFX controls available, including the error dialog.
+*Lifecycle.* Initialization runs before the first window. If opening the file fails, start displays a standard alert and exits. Missing CSS leaves default controls available. On exit, stop queues connection closure after pending work.
 
 #pagebreak()
 == Classes and object-oriented behaviour
 
-*Encapsulation.* Event keeps its category and immutable Details in private final fields. The Details constructor rejects a missing speaker, an invalid duration or capacity below confirmed attendance. An edit creates a new object, so a failed validation leaves the displayed event unchanged.
+The abstract class Event encapsulates a category and immutable Details in private final fields. The constructor validates them before saving. Figure 3 shows which operations the services delegate.
 
 #diagram("classes", [Core classes, associations, inheritance and interface implementation])
 
-*Inheritance and abstraction.* The sealed abstract class Event defines price and available for every event. Event.Kind.create calls the registered constructor. Workshop accepts up to 30 seats, Lecture up to 300 and Concert up to 2,000. These are project limits. The editor displays the limit for the selected category.
+*Inheritance and polymorphism.* Event.Kind stores the database code, seat limit and constructor. Event enforces that limit and defines price. Each subclass supplies its own student rate and recommendedArrival. A workshop allows ten minutes for materials. A lecture uses its start time. A concert allows fifteen minutes for entry, or thirty when capacity exceeds 300. These are project recommendations. Booking closes at the actual start.
 
-*Polymorphism.* The same call to price dispatches to the subtype’s studentPercent method. A student pays 80% for a workshop, 50% for a lecture and 90% for a concert. Event.price uses this expression for student tickets.
-
-#align(center)[#raw("(data.cents() * studentPercent() + 50) / 100")]
-
-Adding 50 before integer division rounds a half cent up. A €10.01 lecture gives 500.5 cents, rounded to €5.01. Both the preview and the insert use this calculation. A standard ticket keeps the full price.
+The form calls the same two methods on every Event. Students pay 80% for workshops, 50% for lectures and 90% for concerts. For a €10.01 lecture, the 50% rate gives 500.5 cents. Adding 50 before integer division by 100 rounds the result to €5.01.
 
 #pagebreak()
 == Relational model and integrity
@@ -74,145 +68,167 @@ The SQLite file contains five tables. A speaker may present several events. Each
 
 *Normalization.* The users table holds each email once. An event refers to one speaker by key, so a name correction needs one update. The booking links a participant, event and ticket type. Its price describes that particular agreement. Replacing it with the event’s current price would change the value of previously issued tickets.
 
-*Integrity.* A unique event and participant pair prevents duplicate seats. Foreign keys block deletion of a speaker with scheduled events or a user with tickets. Two triggers check seat availability on insertion and reject capacity reductions below attendance. A separate pair checks schedule overlaps on insertion and update.
+*Integrity.* A CHECK constraint requires positive capacity. NOT NULL makes the participant, event, ticket type and agreed price mandatory. UNIQUE prevents a second booking for the same participant and event. Foreign keys block deletion of a speaker with scheduled events or a user with tickets. Two triggers check seat availability on insertion and reject capacity reductions below attendance. Two more triggers reject overlapping use of a venue or speaker. Each connection enables foreign keys. A trigger can abort a conflicting statement (SQLite, n.d.-a, n.d.-b).
 
 *Query design.* A left join keeps events with no bookings. Counting the booking identifier gives zero for these events. Counting all joined rows would give one. Coalescing an empty sum to zero keeps a free or empty event in the report. Seat availability is capacity minus that count. SqliteRepository.events groups by event ID and calculates the two quantities in one query.
 
 #align(center)[#raw("count(b.id) booked, coalesce(sum(b.price),0) revenue")]
 
 = Implementation and verification
-== Main methods and decisions
+== Method responsibilities and failure handling
 
-*Account creation and login.* ReservationService.setup uses a conditional insert to create the first administrator only once. Registering through the public form always creates a participant. The administrator uses manageAccount to assign one category to a manager. The organizer flag identifies the administrator. Other users without an assignment are participants. Passwords.encode derives a 256-bit hash with PBKDF2-HMAC-SHA256, 600,000 iterations and a random 16-byte salt. Passwords.matches verifies the submitted secret.
+Table 1 follows the main operations from login to confirmation. AccountService.signedIn checks the stored role on each protected operation. ScheduleService checks the saved and proposed category so a manager cannot claim an event by changing its type.
 
-*Authorization.* The signedIn method compares the session with the stored account. If an administrator revokes a manager’s scope, the next protected operation fails. Before an edit, requireManaged checks both the saved event and its proposed type. Otherwise a workshop manager could claim a concert by submitting it as a workshop. The bookings query limits rows by user or category. The cancel method retrieves the visible booking again before releasing a seat.
+#tbl(caption: [Selected methods and their observable effects], table(
+  columns: (43%, 57%),
+  table.header([Method], [Purpose and result]),
+  [AccountService.setup], [Creates an administrator only if none exists.],
+  [AccountService.register], [Creates a participant and returns a unique login.],
+  [AccountService.login], [Verifies credentials and replaces the session.],
+  [AccountService.manageAccount], [Checks administrator rights before assigning a role.],
+  [ScheduleService.save], [Checks the existing and proposed scopes, then rejects room or speaker conflicts.],
+  [Event.price], [Returns the agreed amount in integer cents.],
+  [Event.recommendedArrival], [Calculates the suggested arrival for this event.],
+  [BookingService.reserve], [Checks role and time, then returns BookingConfirmed after a successful insert.],
+  [SqliteRepository.reserve], [Matches the displayed offer and returns the new booking identifier.],
+  [BookingService.cancel], [Rechecks visibility and time before releasing a seat.],
+  [ScheduleService.report], [Builds an AttendanceReport for authorized staff.],
+  [SqliteRepository.migrate], [Applies outstanding schema changes by version.],
+))
 
-*Scheduling.* Forms.eventEditor converts the euro amount to integer cents with BigDecimal. Details.overlaps compares each start with the other event’s end. A session from 23:30 to 01:00 blocks the same venue or speaker at 00:30. A session starting at 01:00 is valid. The service checks every category while keeping other managers’ schedules private.
+*Confirmation.* The insert requires a matching title, venue, speaker, price, category, start and duration. If the stored offer changed, the SELECT returns no row and the form stays open. A unique constraint prevents the same participant booking twice. The capacity trigger counts existing tickets at insertion, when a displayed seat count may already be stale.
 
-*Confirmation.* ReservationService.reserve checks the role, time and displayed availability. SqliteRepository.reserve uses an INSERT with a SELECT that matches the stored title, venue, speaker, type, start, duration and price. If any value has changed, zero rows qualify. The participant must reopen the offer. If two people saw the last seat, the capacity trigger decides which insert succeeds. Only the successful insert produces a confirmation.
+*Credentials.* Passwords.encode uses a random 16-byte salt and a 256-bit PBKDF2-HMAC-SHA256 result. The 600,000 iterations follow the OWASP work factor for this algorithm (OWASP Foundation, n.d.). Passwords.matches compares the derived values.
 
-*Dialog behaviour.* Dialogs.create attaches each modal form to its owner. Forms.form consumes the submit action so invalid input stays visible. During a save it disables the form to prevent a second submission. After a successful write, the dialog closes and the table refreshes. Deletion and cancellation require a separate confirmation.
-
-*Recovery.* SqliteRepository.migrate reads the schema version. Version four adds duration and overlap checks. Initialization commits the schema, version and any demo rows together. On failure it rolls back and closes the connection. SQLite result codes distinguish conflicts from storage failures. Dialogs.explain supplies a message for the user while technical details go to standard error.
+*Exceptions.* ValidationException identifies a field to correct. AccessDenied blocks unauthorized actions. Conflict reports a changed offer or occupied room. StorageException retains the JDBC cause for diagnostics. Dialogs.explain presents a safe message. A failed submission leaves the modal form open for correction.
 
 #pagebreak()
+
 == Verification and results
 
-On Java 21, all 20 JUnit 5 tests passed with no failures, errors or skipped tests. ReservationTest contains 19 domain and SQLite tests. ScreenTest drives the JavaFX controls using disposable databases.
+On Java 21, all 22 JUnit 5 tests passed with no failures, errors or skipped tests. ReservationTest contains 21 domain and SQLite tests. ScreenTest drives the JavaFX controls using disposable databases.
 
 *Pricing and limits.* The pricingAndLimits test applied three student rates to 1,001 cents. The workshop, lecture and concert returned 801, 501 and 901 cents respectively. A workshop accepted 30 seats and rejected 31. After a price edit, the eleven existing Bookbinding tickets still totalled €193.29.
 
-*Competing requests.* Two participants submitted the same one-seat snapshot in sequence. The second insert failed even though the old snapshot indicated availability. Changing only the price or duration also invalidated an open offer. An overnight overlap failed both through the service and in a direct database write. A slot starting at the previous end succeeded.
+*Competing requests.* Two participants submitted the same one-seat snapshot in sequence. The second insert failed even though the old snapshot indicated availability. Changing only the price or duration also invalidated an open offer. The conditional insert compares the stored offer with the displayed one. An overnight overlap failed both through the service and in a direct database write. A slot starting at the previous end succeeded.
 
 *Access control.* A participant could neither retrieve nor cancel another user’s booking. The workshop manager could edit a workshop price but could not edit a lecture or cancel a concert ticket. After reassignment in a second session, the original manager session lost access to both lists.
 
-*Migration and rollback.* A test trigger aborted the first sample booking. The database remained at version zero with no users or events. A separate version-three fixture retained all 78 bookings worth €1,389.69 after upgrade. Every existing event received a 60-minute duration.
+*Migration and rollback.* Initialization commits schema, version and sample data together. A test trigger aborted the first sample booking. The database remained at version zero with no users or events. A separate version-three fixture retained all 78 bookings worth €1,389.69 after upgrade. Every existing event received a 60-minute duration.
 
 *Interface regression.* Initially the availability filter still showed twelve events when selected before the control finished rendering. Listening to the selected value directly fixed the problem. ScreenTest now expects eleven rows because Wheel throwing is full. It also checks password confirmation, registration, booking, cancellation and both staff reports.
 
 *Account isolation.* A fresh local database accepted one administrator and refused a second setup attempt. The demo participant could not sign in locally. A second Sam received sam2 and kept that login after an edit. A wrong current password prevented a password change.
 
+*Arrival and occupancy.* A workshop at midnight produced 23:50 on the previous day. A 300-seat concert allowed fifteen minutes for entry and a 301-seat concert allowed thirty. The JavaFX test verified 15:50 on the confirmation for a 16:00 workshop. The report test checked 0%, 6% and 100% occupancy and rejected a participant’s report request.
+
 *Scope.* The last-seat test simulates two stale views deterministically. It does not measure throughput under concurrent load.
 
 = User manual
-== Starting the program and signing in
+== Access and participant reservations
 
-*Task.* Set up a local schedule or use the sample data to reserve a ticket, find it in the staff roster and verify the resulting attendance figures.
+*Topic 07. Event and conference registration.* Maintain participants, speakers and scheduled events. Offer standard and student tickets, enforce capacity and confirm each successful registration with a reference. Administrators control the full programme. Managers work within an assigned category. Participants manage their own tickets.
 
-Open the project folder in IntelliJ IDEA, load pom.xml as a Maven project, select JDK 21 and run *ERSystem*. Maven downloads missing dependencies on the first build. The program stores local records in the user’s home folder under #raw(".ersystem/events.db").
+In IntelliJ IDEA open pom.xml, choose JDK 21 and run *ERSystem*. Enter an email and confirm a password of eight or more characters. Select *Create administrator*. Later, sign in with that email. Demo shortcuts open separate data that resets on exit.
 
-#let access-card(file) = box(width: 100%, height: 6.7cm, clip: true)[
-  #place(center + horizon, image("../images/" + file + ".png", width: 230%))
-]
-#fig(grid(columns: (1fr, 1fr), gutter: 9pt, access-card("setup"), access-card("login")),
-  caption: [First launch and subsequent sign-in, with demo shortcuts below])
+#let crop(file, width, x, y, w, h, full: 1211, tall: 760) = {
+  let unit = width / w
+  box(width: width, height: unit * h, clip: true)[
+    #place(top + left, move(dx: -x * unit, dy: -y * unit,
+      image("../images/" + file + ".png", width: full * unit, height: tall * unit)))
+  ]
+}
+#fig(grid(columns: (1fr, 1fr), gutter: 8pt,
+  crop("login", 7.4cm, 384, 194, 444, 370),
+  block({
+    set align(left)
+    set par(first-line-indent: 0pt, justify: false, leading: .5em)
+    [*New participant.* Sign out and choose *Create participant account*. Enter both names, a unique email and a chosen password twice. Use at least eight characters.
 
-*Demo.* Select *Participant* for Sam, *Manager* for Morgan or *Administrator* for the full schedule. No typing is required. Choose *Sign out* to switch roles. All three roles share a temporary in-memory database with randomly generated credentials. Restarting restores the samples. Demo actions leave the local database unchanged.
+    The first name becomes the login in lowercase. If sam is taken, the next Sam receives sam2. Use the displayed login and case-sensitive password. Choose *Change password* in the local sidebar to replace it.]
+  })), caption: [Local sign-in and participant registration])
 
-*Local workspace.* On first launch, enter an administrator email and a password of at least eight characters. Repeat it and select *Create administrator*. Add a speaker before scheduling the first event. For later access use the email, password and *Sign in*.
-
-*Participant registration.* Sign out and select *Create participant account*. Enter both names, a unique email and the chosen password twice. The login uses the first name in lowercase. If sam is taken, the next Sam receives sam2. Use the displayed login. Passwords are case-sensitive.
-
-*Manager access.* Ask the administrator for the login shown in *Accounts* and the initial password. Sign in, choose *Change password*, enter the current password and confirm a new one of at least eight characters.
-
-#pagebreak()
-== Reserving and cancelling a ticket
-
-Choose *Participant*. In *Events*, search by title, speaker or venue. Select *Seats available* to exclude full sessions. Clear the search and select Printmaking studio as shown in Figure 6. The seat column shows the number remaining followed by the total capacity.
-
-#let detail(file, height, caption) = fig(
-  box(width: 100%, height: height, clip: true)[
-    #place(center + horizon, move(dx: -1.65cm, dy: if file == "events" { 1.16cm } else { 0.8cm }, image("../images/" + file + ".png", width: 119%, height: 12.69cm)))
-  ], caption: caption)
-#detail("events", 5.8cm, [Participant schedule with a selected workshop])
-
-Select *Reserve a seat*. Choose Student to reduce the €25.00 price to €20.00. Check the date, duration and venue before pressing *Confirm reservation*. Figure 7 shows the price preview and the resulting reference.
+Search *Events* by title, venue or speaker. Filter by *Seats available*. Select a row and press *Reserve a seat*. Choose the ticket type, check the price and press *Confirm reservation*. Reopen *Events* if the offer changed.
 
 #fig(grid(columns: (1fr, 1fr), gutter: 9pt,
-  image("../images/reserve.png", width: 100%), image("../images/confirmed.png", width: 100%)),
-  caption: [Student ticket selection and registration confirmation])
+  image("../images/reserve.png", width: 88%), image("../images/confirmed.png", width: 100%)),
+  caption: [Student ticket preview and confirmation with suggested arrival])
 
-Open *My bookings* and search for the new reference. In a fresh demo the first new ticket is *ER-00079*. Sign out with the ticket in place for Figure 11. To release a seat, select a future ticket and confirm *Cancel booking*.
-
-If the offer has changed, reopen *Events* to review the new details.
+In *My bookings*, find the reference. Before the event starts, select the ticket and confirm *Cancel booking* to release the seat.
 
 #pagebreak()
 == Managing an assigned category
 
-Choose *Manager*. Morgan manages four workshops. Open *Bookings* and search for Sam’s reference. The roster shows the participant, email, ticket type and agreed price. Only workshops contribute to Morgan’s report.
+Use the login and initial password supplied by the administrator. The sidebar shows your assigned category. Figure 7 shows a workshop assignment. Select *Seats available* to see upcoming sessions with space.
 
-#shot("manager", [Workshop manager’s schedule], w: 87%)
+#fig(crop("manager", 16.9cm, 240, 142, 942, 288),
+  caption: [Manager’s workshop schedule with seat counts and standard prices])
 
-#fig(grid(columns: (40%, 1fr), gutter: 16pt,
+#fig(grid(columns: (45%, 1fr), gutter: 13pt,
   image("../images/editor.png", width: 100%),
   block({
     set align(left)
     set par(first-line-indent: 0pt, justify: false, leading: .55em)
-    [For the totals in Figure 11, first sign out and check the administrator’s report. Then return as manager.
+    [*Create.* Choose *+ Add event*. Enter the title and select a speaker. Ask the administrator to add any missing presenter.
 
-    Choose *+ Add event*. Enter a title and select an existing speaker.
+    Enter a venue, a future local date, time in HH:mm format and a duration of 1–1,440 minutes. Enter the capacity and a price from €0 to €10,000. Press *Save event*.
 
-    Enter a venue, a future date and a time in 24-hour format. Set the duration (1–1,440 minutes), seats and price. Press *Save event*.
+    *Edit.* Select a row and *Edit event*. Existing tickets keep their original price. Capacity must cover all confirmed seats. Use *Delete* only for events without bookings.]
+  })), caption: [Event editor with category-specific capacity validation])
 
-    To change a price, select the event and choose *Edit event*. Existing tickets retain their agreed amounts. Delete only events without bookings.
+*Scheduling conflicts.* Workshops allow 30 seats, lectures 300 and concerts 2,000. A session from 23:30 to 01:00 blocks the room and speaker at 00:30. A session starting at 01:00 is valid. Correct the field in the open form and save again.
 
-    Find Sam’s reference in *Bookings*, select the row and confirm *Cancel booking*.]
-  })), caption: [Event editor and scheduling procedure])
-
-For page 14, add one empty workshop. If a room or speaker is busy, change the time in the open form and save again.
-
-
+*Roster and report.* Search *Bookings* by participant or reference and filter by ticket type. Before cancelling, check the event and participant. Confirm *Cancel booking*. Reopen *Report* to see updated occupancy and ticket value for your category.
 
 #pagebreak()
 == Administering accounts and speakers
 
-Select *Administrator* and open *Accounts*. Choose *+ Add account*. Enter both names and a unique email, select a role and confirm a password. For a manager, choose the assigned event type as shown in Figure 10. Give the user the login shown in *Accounts*. In *Edit account*, leave both password fields blank to preserve the existing password.
+Sign in with the administrator email. In *Accounts*, select *+ Add account*. Enter both names and a unique email. Choose *Participant* or a manager assignment and confirm a password. Give the user the login shown in *Accounts* and the initial password. A manager can sign in with that login and change the password.
 
-#fig(grid(columns: (33%, 1fr), gutter: 12pt,
- image("../images/account.png", width: 100%), image("../images/validation.png", width: 100%)),
- caption: [Manager assignment and validation of a missing speaker name])
+#fig(grid(columns: (1fr, 1fr), gutter: 10pt,
+  crop("account", 8cm, 15, 267, 390, 202, full: 421, tall: 566),
+  image("../images/validation.png", width: 100%)),
+  caption: [Manager assignment and the empty speaker name warning])
 
-In *Speakers*, choose *+ Add speaker*, enter the name and save. To remove a speaker, reassign their events first. In *Events*, the administrator can edit all three categories. Open *Report* before adding a workshop or cancelling Sam’s ticket.
+*Account changes.* Search by name or email and filter by role. In *Edit account*, leave both password fields blank to keep the current password. A participant with bookings cannot become a manager. The administrator account is protected from deletion.
 
-#detail("report", 6.45cm, [Administrator’s report after one additional student booking])
+*Speakers and events.* Open *Speakers*, select *+ Add speaker*, enter the name and save. Correct any warning in the same form. To rename a presenter use *Edit speaker*. Reassign linked events before deleting a speaker. An administrator can create and edit events in all categories using the form in Figure 8.
+
+*Attendance.* Open *Bookings* to search the full roster or cancel a future ticket. Open *Report* for all categories. The three totals include events without bookings and tickets with a zero price.
+
+#fig(crop("report", 16.9cm, 241, 145, 941, 270),
+  caption: [Administrator totals and the first three event rows])
 
 #part[Conclusions]
 
-+ One Event hierarchy supports the three capacity limits and student prices. The same method produces the preview and the price stored in cents. Testing a half-cent result demonstrated why the rounding rule matters.
++ A lookup table would suffice for three fixed discounts. The subclasses also calculate when to arrive. A concert uses capacity to choose an entry window, whereas a lecture uses its start time. Keeping this behaviour beside pricing lets the form handle every Event uniformly.
 + The booking record keeps availability, attendance and ticket value consistent. A unique constraint prevents a second ticket for the same participant. A trigger protects the final seat when two participants rely on an outdated view.
 + The role checks apply to both reads and changes. The test that removed a manager’s scope showed that checking a role only at login would leave an existing session with outdated permissions.
 + A failed sample insert rolled back the schema change and the data together. The separate upgrade test showed that adding a duration preserved the original ticket values.
 
-*Interpreting the demonstration.*
+*Reproducing the demonstration.* Restart the application to get a fresh demo. Select *Participant* and reserve a student ticket for Printmaking studio. Sign out and choose *Administrator*. Figure 10 shows the result. One seat out of 16 produces 6.25% occupancy, displayed as 6%.
 
-The fresh demo begins with 12 events, 11 speakers and 78 bookings worth €1,389.69. Sam’s €20.00 student ticket raises the total to 79 bookings worth €1,409.69, as shown in Figure 11. Printmaking studio has one of 16 seats booked. ReportView.render rounds 6.25% occupancy to 6%.
+Add an empty workshop as administrator. Sign out and select *Manager*. Find the ticket by reference and cancel it. Compare the manager’s report with the administrator’s report. Table 2 records the expected sequence from the automated walkthrough.
 
-The automated walkthrough then adds an empty workshop and cancels Sam’s ticket through the manager’s roster. Morgan sees five workshops, 26 tickets and €606.09. The administrator sees 13 events, 78 tickets and €1,389.69. The ticket value returns to its starting amount while the new workshop remains. This demonstrates that the report counts events independently of sales.
+#tbl(caption: [Attendance and ticket value by role and action], table(
+  columns: (48%, 15%, 14%, 23%),
+  align: (left, right, right, right),
+  table.header([Report and action], [Events], [Seats], [Value]),
+  [Administrator before booking], [12], [78], [€1,389.69],
+  [Administrator after booking], [12], [79], [€1,409.69],
+  [Manager after cancellation], [5], [26], [€606.09],
+  [Administrator after cancellation], [13], [78], [€1,389.69],
+))
 
-*Limitations.* The application uses local time and loads lists into memory. For larger schedules the next step would be to filter results in SQLite and return one page at a time. It records confirmed ticket value, without processing payments or checking student eligibility. Existing accounts retain their passwords during an upgrade. Use *Change password* in the local sidebar to replace any previously shared password.
+The manager sees only workshops. In the full report the €20.00 increase disappears after cancellation, while the extra workshop remains. The left join preserves that empty event.
+
+*Limitations.* The application uses local time and filters lists in memory. Larger schedules would benefit from database-side filtering. Ticket value represents confirmed reservations. The system does not process payments or verify student eligibility.
 
 #references[
 + Liubinas, V. (2026). _Object-oriented programming practice_ [Slides and notes]. Vilnius University of Applied Sciences.
++ OWASP Foundation. (n.d.). #link("https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2")[#emph[Password storage cheat sheet]]. OWASP Cheat Sheet Series.
++ SQLite. (n.d.-a). #link("https://www.sqlite.org/lang_createtrigger.html")[#emph[CREATE TRIGGER]].
++ SQLite. (n.d.-b). #link("https://www.sqlite.org/foreignkeys.html")[#emph[SQLite foreign key support]].
 + Vilnius University of Applied Sciences. (2022). #link("https://en.viko.lt/wp-content/uploads/sites/9/2022/10/GENERAL-REQUIREMENTS-FOR-WRITTEN-ACADEMIC-PAPERS.pdf")[#emph[General requirements for written academic papers]].
 + Vilnius University of Applied Sciences. (2026). _Practice assignment, description and evaluation_ [Course materials].
 ]
@@ -223,8 +239,8 @@ Open the project with JDK 21. In IntelliJ IDEA, run ReservationTest for the doma
 
 #heading(level: 2, numbering: none, outlined: false)[Project source code]
 
-The main package is #raw("io.github.asturis.ersystem"). Start at Launcher.main and ReservationApp.start. To trace a ticket, follow Forms.reserve, ReservationService.reserve and SqliteRepository.reserve. The corresponding walkthrough is ScreenTest.walkthrough.
+The main package is #raw("io.github.asturis.ersystem"). Start at Launcher.main and ReservationApp.start. To trace a ticket, follow Forms.reserve, BookingService.reserve and SqliteRepository.reserve. The corresponding walkthrough is ScreenTest.walkthrough.
 
-To inspect the stored data after a local booking, open a copy of the closed database in a SQLite viewer. Match the numeric part of the confirmation to the id in bookings. Follow event_id to events and participant to users. For a €20.00 ticket, the price column contains 2000. Demo rows exist only in memory.
+To inspect the stored data after a local booking, exit the application and open a copy of #raw(".ersystem/events.db") from your home folder in a SQLite viewer. Match the numeric part of the confirmation to the id in bookings. Follow event_id to events and participant to users. For a €20.00 ticket, the price column contains 2000. Demo rows exist only in memory.
 
 #if repository == "" [GitHub repository link pending publication.] else { link(repository) }

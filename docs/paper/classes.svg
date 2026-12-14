@@ -1,59 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="645" viewBox="0 0 900 645"><g font-family="Arial" font-size="18" fill="#192b3a">
-<rect x="4" y="5" width="256" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="6" width="254" height="36" fill="#e1edef"/>
-<text x="132" y="30" text-anchor="middle" font-weight="bold">ReservationService</text>
-<text x="16" y="66" text-anchor="start" font-weight="normal">− users, schedule</text>
-<text x="16" y="92" text-anchor="start" font-weight="normal">− reservations</text>
-<text x="16" y="118" text-anchor="start" font-weight="normal">reserve(), cancel(), save()</text>
-<rect x="332" y="5" width="240" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="333" y="6" width="238" height="36" fill="#e1edef"/>
-<text x="452" y="30" text-anchor="middle" font-weight="bold">«interfaces»</text>
-<text x="344" y="66" text-anchor="start" font-weight="normal">AccountRepository</text>
-<text x="344" y="92" text-anchor="start" font-weight="normal">ScheduleRepository</text>
-<text x="344" y="118" text-anchor="start" font-weight="normal">BookingRepository</text>
-<rect x="651" y="5" width="244" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="652" y="6" width="242" height="36" fill="#e1edef"/>
-<text x="773" y="30" text-anchor="middle" font-weight="bold">SqliteRepository</text>
-<text x="663" y="66" text-anchor="start" font-weight="normal">− db : Connection</text>
-<text x="663" y="92" text-anchor="start" font-weight="normal">migrate(), query()</text>
-<text x="663" y="118" text-anchor="start" font-weight="normal">update(), close()</text>
-<path d="M260 65 H332 m-11 -7 l11 7 -11 7" stroke="#254659" stroke-width="2" fill="none" />
-<path d="M651 65 H586" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
-<path d="M572 65 l14 -8 v16 Z" stroke="#254659" stroke-width="2" fill="white" />
-<rect x="4" y="196" width="230" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="197" width="228" height="36" fill="#e1edef"/>
-<text x="119" y="221" text-anchor="middle" font-weight="bold">User</text>
-<text x="16" y="257" text-anchor="start" font-weight="normal">role(), manages()</text>
-<text x="16" y="283" text-anchor="start" font-weight="normal">login, scope</text>
-<rect x="331" y="196" width="242" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="332" y="197" width="240" height="36" fill="#e1edef"/>
-<text x="452" y="221" text-anchor="middle" font-weight="bold">Booking</text>
-<text x="343" y="257" text-anchor="start" font-weight="normal">ticket, cents</text>
-<text x="343" y="283" text-anchor="start" font-weight="normal">reference()</text>
-<rect x="656" y="196" width="239" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="657" y="197" width="237" height="36" fill="#e1edef"/>
-<text x="775.5" y="221" text-anchor="middle" font-weight="bold">Speaker</text>
-<text x="668" y="257" text-anchor="start" font-weight="normal">id, name</text>
-<rect x="290" y="345" width="325" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="291" y="346" width="323" height="36" fill="#e1edef"/>
-<text x="452.5" y="370" text-anchor="middle" font-weight="bold">«abstract» Event</text>
-<text x="302" y="406" text-anchor="start" font-weight="normal">data : Details, kind : Kind</text>
-<text x="302" y="432" text-anchor="start" font-weight="normal">price(ticket), available()</text>
-<text x="302" y="458" text-anchor="start" font-weight="normal">studentPercent()</text>
-<rect x="654" y="345" width="241" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="655" y="346" width="239" height="36" fill="#e1edef"/>
-<text x="774.5" y="370" text-anchor="middle" font-weight="bold">Details</text>
-<text x="666" y="406" text-anchor="start" font-weight="normal">speaker, capacity, minutes</text>
-<text x="666" y="432" text-anchor="start" font-weight="normal">start, cents, booked</text>
-<text x="666" y="458" text-anchor="start" font-weight="normal">title, venue, revenue</text>
-<path d="M234 239 H331 M452 294 V345 M775 268 V345 M615 409 H654" stroke="#254659" stroke-width="2" fill="none" />
-<path d="M615 409 l12 -7 12 7 -12 7 Z" stroke="#254659" stroke-width="2" fill="#254659" />
-<path d="M130 129 V157 H452 V196" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
-<path d="M444 184 l8 12 8 -12" stroke="#254659" stroke-width="2" fill="none"/>
-<text x="267" y="229" text-anchor="middle" font-weight="normal">1</text>
-<text x="306" y="229" text-anchor="middle" font-weight="normal">0..*</text>
-<text x="478" y="311" text-anchor="middle" font-weight="normal">0..*</text>
-<text x="470" y="339" text-anchor="middle" font-weight="normal">1</text>
-<rect x="4" y="549" width="253" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="550" width="251" height="36" fill="#e1edef"/>
-<text x="130.5" y="574" text-anchor="middle" font-weight="bold">Workshop</text>
-<text x="16" y="610" text-anchor="start" font-weight="normal">studentPercent() = 80</text>
-<rect x="325" y="549" width="253" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="326" y="550" width="251" height="36" fill="#e1edef"/>
-<text x="451.5" y="574" text-anchor="middle" font-weight="bold">Lecture</text>
-<text x="337" y="610" text-anchor="start" font-weight="normal">studentPercent() = 50</text>
-<rect x="642" y="549" width="253" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="643" y="550" width="251" height="36" fill="#e1edef"/>
-<text x="768.5" y="574" text-anchor="middle" font-weight="bold">Concert</text>
-<text x="654" y="610" text-anchor="start" font-weight="normal">studentPercent() = 90</text>
-<path d="M130 549 V515 H769 V549 M452 549 V483" stroke="#254659" stroke-width="2" fill="none" />
-<path d="M452 469 l-9 14 h18 Z" stroke="#254659" stroke-width="2" fill="white" /></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="735" viewBox="0 0 900 735"><g font-family="Arial" font-size="18" fill="#192b3a">
+<rect x="4" y="4" width="278" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="5" width="276" height="36" fill="#e1edef"/>
+<text x="143" y="29" text-anchor="middle" font-weight="bold">AccountService</text>
+<text x="16" y="65" text-anchor="start" font-weight="normal">login(), signedIn()</text>
+<rect x="4" y="110" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="111" width="276" height="36" fill="#e1edef"/>
+<text x="143" y="135" text-anchor="middle" font-weight="bold">AccountRepository</text>
+<text x="16" y="171" text-anchor="start" font-weight="normal">«interface»</text>
+<text x="16" y="197" text-anchor="start" font-weight="normal">authenticate(), findUser()</text>
+<path d="M143 76 v34 m-6 -10 l6 10 6 -10" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M143 208 l-8 12 h16 Z" stroke="#254659" stroke-width="2" fill="white" />
+<path d="M143 220 V236 H450 V252" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<rect x="311" y="4" width="278" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="312" y="5" width="276" height="36" fill="#e1edef"/>
+<text x="450" y="29" text-anchor="middle" font-weight="bold">ScheduleService</text>
+<text x="323" y="65" text-anchor="start" font-weight="normal">report() : AttendanceReport</text>
+<rect x="311" y="110" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="312" y="111" width="276" height="36" fill="#e1edef"/>
+<text x="450" y="135" text-anchor="middle" font-weight="bold">ScheduleRepository</text>
+<text x="323" y="171" text-anchor="start" font-weight="normal">«interface»</text>
+<text x="323" y="197" text-anchor="start" font-weight="normal">events(), speakers()</text>
+<path d="M450 76 v34 m-6 -10 l6 10 6 -10" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M450 208 l-8 12 h16 Z" stroke="#254659" stroke-width="2" fill="white" />
+<path d="M450 220 V236 H450 V252" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<rect x="618" y="4" width="278" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="619" y="5" width="276" height="36" fill="#e1edef"/>
+<text x="757" y="29" text-anchor="middle" font-weight="bold">BookingService</text>
+<text x="630" y="65" text-anchor="start" font-weight="normal">reserve() : BookingConfirmed</text>
+<rect x="618" y="110" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="619" y="111" width="276" height="36" fill="#e1edef"/>
+<text x="757" y="135" text-anchor="middle" font-weight="bold">BookingRepository</text>
+<text x="630" y="171" text-anchor="start" font-weight="normal">«interface»</text>
+<text x="630" y="197" text-anchor="start" font-weight="normal">reserve(), bookings()</text>
+<path d="M757 76 v34 m-6 -10 l6 10 6 -10" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M757 208 l-8 12 h16 Z" stroke="#254659" stroke-width="2" fill="white" />
+<path d="M757 220 V236 H450 V252" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<rect x="307" y="252" width="286" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="308" y="253" width="284" height="36" fill="#e1edef"/>
+<text x="450" y="277" text-anchor="middle" font-weight="bold">SqliteRepository</text>
+<text x="319" y="313" text-anchor="start" font-weight="normal">− db : Connection</text>
+<rect x="4" y="252" width="260" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="253" width="258" height="36" fill="#e1edef"/>
+<text x="134" y="277" text-anchor="middle" font-weight="bold">AttendanceReport</text>
+<text x="16" y="313" text-anchor="start" font-weight="normal">seats(), cents(), events()</text>
+<rect x="635" y="252" width="260" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="636" y="253" width="258" height="36" fill="#e1edef"/>
+<text x="765" y="277" text-anchor="middle" font-weight="bold">BookingConfirmed</text>
+<text x="647" y="313" text-anchor="start" font-weight="normal">reference, cents, arrival</text>
+<text x="450" y="357" text-anchor="middle" font-weight="bold">Reservation domain</text>
+<path d="M4 350 H337 M562 350 H896" stroke="#254659" stroke-width="2" fill="none" />
+<rect x="4" y="378" width="210" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="379" width="208" height="36" fill="#e1edef"/>
+<text x="109" y="403" text-anchor="middle" font-weight="bold">User</text>
+<text x="16" y="439" text-anchor="start" font-weight="normal">role(), manages()</text>
+<rect x="4" y="497" width="210" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="498" width="208" height="36" fill="#e1edef"/>
+<text x="109" y="522" text-anchor="middle" font-weight="bold">Booking</text>
+<text x="16" y="558" text-anchor="start" font-weight="normal">ticket, cents</text>
+<text x="16" y="584" text-anchor="start" font-weight="normal">reference()</text>
+<path d="M110 450 V497 M214 538 H285" stroke="#254659" stroke-width="2" fill="none" />
+<text x="126" y="467" text-anchor="middle" font-weight="normal">1</text>
+<text x="133" y="491" text-anchor="middle" font-weight="normal">0..*</text>
+<text x="233" y="530" text-anchor="middle" font-weight="normal">0..*</text>
+<text x="270" y="530" text-anchor="middle" font-weight="normal">1</text>
+<rect x="285" y="393" width="330" height="176" fill="white" stroke="#254659" stroke-width="2"/><rect x="286" y="394" width="328" height="36" fill="#e1edef"/>
+<text x="450" y="418" text-anchor="middle" font-weight="bold">«abstract» Event</text>
+<text x="297" y="454" text-anchor="start" font-weight="normal">− data : Details, − kind : Kind</text>
+<text x="297" y="480" text-anchor="start" font-weight="normal">price(), studentPercent()</text>
+<text x="297" y="506" text-anchor="start" font-weight="normal">recommendedArrival()</text>
+<text x="297" y="532" text-anchor="start" font-weight="normal">available(), occupancyPercent()</text>
+<text x="297" y="558" text-anchor="start" font-weight="normal">requireUpcoming()</text>
+<rect x="680" y="378" width="215" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="681" y="379" width="213" height="36" fill="#e1edef"/>
+<text x="787.5" y="403" text-anchor="middle" font-weight="bold">Speaker</text>
+<text x="692" y="439" text-anchor="start" font-weight="normal">id, name</text>
+<rect x="680" y="488" width="215" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="681" y="489" width="213" height="36" fill="#e1edef"/>
+<text x="787.5" y="513" text-anchor="middle" font-weight="bold">Details</text>
+<text x="692" y="549" text-anchor="start" font-weight="normal">start, minutes, venue</text>
+<text x="692" y="575" text-anchor="start" font-weight="normal">capacity, cents, booked</text>
+<text x="692" y="601" text-anchor="start" font-weight="normal">overlaps(), end()</text>
+<path d="M785 450 V488 M615 528 H680" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M615 528 l12 -7 12 7 -12 7 Z" stroke="#254659" stroke-width="2" fill="#254659" />
+<rect x="4" y="630" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="631" width="276" height="36" fill="#e1edef"/>
+<text x="143" y="655" text-anchor="middle" font-weight="bold">Workshop</text>
+<text x="16" y="691" text-anchor="start" font-weight="normal">studentPercent() = 80</text>
+<text x="16" y="717" text-anchor="start" font-weight="normal">Arrival 10 min early</text>
+<rect x="311" y="630" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="312" y="631" width="276" height="36" fill="#e1edef"/>
+<text x="450" y="655" text-anchor="middle" font-weight="bold">Lecture</text>
+<text x="323" y="691" text-anchor="start" font-weight="normal">studentPercent() = 50</text>
+<text x="323" y="717" text-anchor="start" font-weight="normal">Arrival at start</text>
+<rect x="618" y="630" width="278" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="619" y="631" width="276" height="36" fill="#e1edef"/>
+<text x="757" y="655" text-anchor="middle" font-weight="bold">Concert</text>
+<text x="630" y="691" text-anchor="start" font-weight="normal">studentPercent() = 90</text>
+<text x="630" y="717" text-anchor="start" font-weight="normal">Arrival 15 or 30 min early</text>
+<path d="M143 630 V621 H757 V630 M450 630 V583" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M450 569 l-8 14 h16 Z" stroke="#254659" stroke-width="2" fill="white" /></g></svg>

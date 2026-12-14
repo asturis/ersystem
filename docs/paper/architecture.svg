@@ -4,7 +4,7 @@
 <text x="106" y="65" text-anchor="start" font-weight="normal">LoginView, Workspace, DirectoryViews, ReportView, Forms and FxJobs</text>
 <rect x="94" y="114" width="712" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="115" width="710" height="36" fill="#e1edef"/>
 <text x="450" y="139" text-anchor="middle" font-weight="bold">Application and domain</text>
-<text x="106" y="175" text-anchor="start" font-weight="normal">ReservationService     •     role checks, event rules and ticket prices</text>
+<text x="106" y="175" text-anchor="start" font-weight="normal">AccountService, ScheduleService, BookingService, Event and AttendanceReport</text>
 <rect x="94" y="224" width="712" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="225" width="710" height="36" fill="#e1edef"/>
 <text x="450" y="249" text-anchor="middle" font-weight="bold">Repository interfaces</text>
 <text x="106" y="285" text-anchor="start" font-weight="normal">AccountRepository     •     ScheduleRepository     •     BookingRepository</text>

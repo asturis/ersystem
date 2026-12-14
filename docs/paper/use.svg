@@ -1,24 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="365" viewBox="0 0 900 365"><g font-family="Arial" font-size="18" fill="#192b3a">
-<path d="M174 5 H882 V359 H174 Z" stroke="#254659" stroke-width="2" fill="none" />
-<text x="528" y="30" text-anchor="middle" font-weight="bold">Event Reservation System</text>
-<path d="M86 73 v27 m-18 -16 h36 m-18 16 l-16 15 m16 -15 l16 15 M105 84 H205 M105 84 l60 -44 h540 v11" stroke="#254659" stroke-width="2" fill="none" />
-<circle cx="86" cy="62" r="11" stroke="#254659" fill="white" stroke-width="2"/>
-<text x="87" y="137" text-anchor="middle" font-weight="bold">Participant</text>
-<ellipse cx="355" cy="84" rx="150" ry="33" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
-<text x="355" y="90" text-anchor="middle" font-weight="normal">Register and sign in</text>
-<ellipse cx="705" cy="84" rx="150" ry="33" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
-<text x="705" y="90" text-anchor="middle" font-weight="normal">Book or cancel own seat</text>
-<path d="M86 178 v27 m-18 -16 h36 m-18 16 l-16 15 m16 -15 l16 15 M105 189 H205 M105 189 l60 -44 h540 v11" stroke="#254659" stroke-width="2" fill="none" />
-<circle cx="86" cy="167" r="11" stroke="#254659" fill="white" stroke-width="2"/>
-<text x="87" y="242" text-anchor="middle" font-weight="bold">Manager</text>
-<ellipse cx="355" cy="189" rx="150" ry="33" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
-<text x="355" y="195" text-anchor="middle" font-weight="normal">Edit assigned events</text>
-<ellipse cx="705" cy="189" rx="150" ry="33" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
-<text x="705" y="195" text-anchor="middle" font-weight="normal">Review assigned bookings</text>
-<path d="M86 283 v27 m-18 -16 h36 m-18 16 l-16 15 m16 -15 l16 15 M105 294 H205 M105 294 l60 -44 h540 v11" stroke="#254659" stroke-width="2" fill="none" />
-<circle cx="86" cy="272" r="11" stroke="#254659" fill="white" stroke-width="2"/>
-<text x="87" y="347" text-anchor="middle" font-weight="bold">Administrator</text>
-<ellipse cx="355" cy="294" rx="150" ry="33" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
-<text x="355" y="300" text-anchor="middle" font-weight="normal">Manage staff and users</text>
-<ellipse cx="705" cy="294" rx="150" ry="33" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
-<text x="705" y="300" text-anchor="middle" font-weight="normal">Manage all event data</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="458" viewBox="0 0 900 458"><g font-family="Arial" font-size="18" fill="#192b3a">
+<path d="M169 3 H897 V454 H169 Z" stroke="#254659" stroke-width="2" fill="none" />
+<text x="536" y="27" text-anchor="middle" font-weight="bold">Event Reservation System</text>
+<circle cx="78" cy="84" r="11" fill="white" stroke="#254659" stroke-width="2"/>
+<path d="M78 95 v27 m-18 -16 h36 m-18 16 l-16 15 m16 -15 l16 15" stroke="#254659" stroke-width="2" fill="none" />
+<text x="78" y="160" text-anchor="middle" font-weight="bold">Participant</text>
+<path d="M96 106 L190 74 M96 106 H546 L578 74" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M96 106 L190 138 M96 106 H546 L578 138" stroke="#254659" stroke-width="2" fill="none" />
+<ellipse cx="345" cy="74" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="345" y="80" text-anchor="middle" font-weight="normal">Register and sign in</text>
+<ellipse cx="345" cy="138" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="345" y="144" text-anchor="middle" font-weight="normal">Find available events</text>
+<ellipse cx="728" cy="74" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="728" y="80" text-anchor="middle" font-weight="normal">Reserve a ticket</text>
+<ellipse cx="728" cy="138" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="728" y="144" text-anchor="middle" font-weight="normal">Cancel own booking</text>
+<circle cx="78" cy="222" r="11" fill="white" stroke="#254659" stroke-width="2"/>
+<path d="M78 233 v27 m-18 -16 h36 m-18 16 l-16 15 m16 -15 l16 15" stroke="#254659" stroke-width="2" fill="none" />
+<text x="78" y="298" text-anchor="middle" font-weight="bold">Manager</text>
+<path d="M96 244 L190 212 M96 244 H546 L578 212" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M96 244 L190 276 M96 244 H546 L578 276" stroke="#254659" stroke-width="2" fill="none" />
+<ellipse cx="345" cy="212" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="345" y="218" text-anchor="middle" font-weight="normal">Edit assigned sessions</text>
+<ellipse cx="345" cy="276" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="345" y="282" text-anchor="middle" font-weight="normal">Adjust prices</text>
+<ellipse cx="728" cy="212" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="728" y="218" text-anchor="middle" font-weight="normal">Search assigned roster</text>
+<ellipse cx="728" cy="276" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="728" y="282" text-anchor="middle" font-weight="normal">View category report</text>
+<circle cx="78" cy="360" r="11" fill="white" stroke="#254659" stroke-width="2"/>
+<path d="M78 371 v27 m-18 -16 h36 m-18 16 l-16 15 m16 -15 l16 15" stroke="#254659" stroke-width="2" fill="none" />
+<text x="78" y="436" text-anchor="middle" font-weight="bold">Administrator</text>
+<path d="M96 382 L190 350 M96 382 H546 L578 350" stroke="#254659" stroke-width="2" fill="none" />
+<path d="M96 382 L190 414 M96 382 H546 L578 414" stroke="#254659" stroke-width="2" fill="none" />
+<ellipse cx="345" cy="350" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="345" y="356" text-anchor="middle" font-weight="normal">Assign managers</text>
+<ellipse cx="345" cy="414" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="345" y="420" text-anchor="middle" font-weight="normal">Maintain speakers</text>
+<ellipse cx="728" cy="350" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="728" y="356" text-anchor="middle" font-weight="normal">Manage all sessions</text>
+<ellipse cx="728" cy="414" rx="154" ry="27" fill="#f3f7f7" stroke="#254659" stroke-width="2"/>
+<text x="728" y="420" text-anchor="middle" font-weight="normal">Review all bookings</text></g></svg>
