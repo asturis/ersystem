@@ -31,8 +31,10 @@ final class ScheduleService {
     void delete(Speaker speaker) { accounts.requireAdmin(); schedule.delete(speaker); }
 
     private void requireManaged(Event event) {
-        if (!accounts.signedIn().manages(event.kind()) || event.data().id() != 0 && events().stream()
-                .noneMatch(e -> e.data().id() == event.data().id()))
+        boolean existing = event.data().id() != 0;
+        // An existing event must also be visible now, so changing its type cannot move it into scope.
+        if (!accounts.signedIn().manages(event.kind())
+                || existing && events().stream().noneMatch(e -> e.data().id() == event.data().id()))
             throw new AccessDenied("You cannot manage this event.");
     }
 

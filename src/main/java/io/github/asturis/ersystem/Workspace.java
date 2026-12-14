@@ -1,5 +1,6 @@
 package io.github.asturis.ersystem;
 
+import javafx.application.Platform;
 import javafx.geometry.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
@@ -7,6 +8,7 @@ import javafx.stage.Stage;
 import java.util.*;
 import static io.github.asturis.ersystem.TableViews.*;
 
+/** The signed-in screen: role-specific navigation, page header and a banner for booking notices. */
 final class Workspace {
     private final Stage stage;
     private final ReservationService service;
@@ -14,6 +16,8 @@ final class Workspace {
     private final Runnable signOut;
     private final boolean demo;
     private final DirectoryViews pagesView;
+    private final Label notice = label("", "notice");
+    private final Runnable unsubscribe;
 
     Workspace(Stage stage, ReservationService service, FxJobs jobs, Runnable signOut, boolean demo) {
         this.stage = stage;
@@ -22,6 +26,11 @@ final class Workspace {
         this.signOut = signOut;
         this.demo = demo;
         this.pagesView = new DirectoryViews(stage, service, jobs);
+        notice.setWrapText(true);
+        notice.managedProperty().bind(notice.textProperty().isNotEmpty());
+        notice.visibleProperty().bind(notice.managedProperty());
+        // Notices arrive on the storage thread. Only the latest one is shown.
+        unsubscribe = service.bookings.subscribe(event -> Platform.runLater(() -> notice.setText(event.describe())));
     }
 
     void navigate(String destination) {
@@ -46,10 +55,12 @@ final class Workspace {
         }
         var spring = new Region();
         VBox.setVgrow(spring, Priority.ALWAYS);
-        menu.getChildren().addAll(spring, new Separator(), label(user.name(), "account"), label(user.scope() == null ? user.role().name() : "Manager · " + user.scope(), "subtitle"));
+        String roleName = user.scope() == null ? user.role().name() : "Manager · " + user.scope();
+        menu.getChildren().addAll(spring, notice, new Separator(), label(user.name(), "account"), label(roleName, "subtitle"));
         if (!demo) menu.getChildren().add(pagesView.button("Change password", "nav",
                 () -> new Forms(stage, service, jobs, () -> {}).changePassword()));
         menu.getChildren().add(pagesView.button("Sign out", "nav", () -> {
+            unsubscribe.run();
             service.accounts.logout();
             signOut.run();
         }));
@@ -71,7 +82,7 @@ final class Workspace {
             case "Events" -> pagesView.events(body, user.staff());
             case "Accounts" -> pagesView.accounts(body);
             case "Speakers" -> jobs.run(service.schedule::events, events -> pagesView.speakers(body, events));
-            case "Report" -> jobs.run(service.schedule::report, report -> ReportView.render(body, report));
+            case "Report" -> jobs.run(service.schedule::report, report -> ReportView.render(stage, body, report));
             default -> pagesView.bookings(body, user.staff());
         }
     }

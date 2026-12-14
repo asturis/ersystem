@@ -20,7 +20,7 @@ class ScreenTest {
     @Test void walkthrough() throws Exception {
         var task = new FutureTask<Void>(() -> {
             try {
-                var db = new SqliteRepository("jdbc:sqlite::memory:");
+                var db = new SqliteDatabase("jdbc:sqlite::memory:");
                 stage = new Stage();
                 app.show(stage, db, true);
                 snapshot("setup");

@@ -11,24 +11,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ReservationTest {
     private static final DemoData.Keys KEYS = DemoData.Keys.generate();
-    private SqliteRepository db;
+    private SqliteDatabase db;
     private ReservationService service;
     private String url;
 
     @TempDir static Path shared;
 
     @BeforeAll static void fixture() throws Exception {
-        try (var db = new SqliteRepository("jdbc:sqlite:" + shared.resolve("fixture.db"), KEYS)) {
-            assertEquals(12, db.events().size());
-            assertEquals(11, db.speakers().size());
+        try (var db = new SqliteDatabase("jdbc:sqlite:" + shared.resolve("fixture.db"), KEYS)) {
+            assertEquals(12, db.schedule().events().size());
+            assertEquals(11, db.schedule().speakers().size());
         }
     }
 
     @BeforeEach void setup(@TempDir Path temp) throws Exception {
         Files.copy(shared.resolve("fixture.db"), temp.resolve("test.db"));
         url = "jdbc:sqlite:" + temp.resolve("test.db");
-        db = new SqliteRepository(url);
-        service = new ReservationService(db, db, db);
+        db = new SqliteDatabase(url);
+        service = new ReservationService(db.accounts(), db.schedule(), db.bookings());
     }
 
     @AfterEach void close() throws Exception { db.close(); }
@@ -38,7 +38,7 @@ class ReservationTest {
 
     private Event.Details details(int seats) {
         return new Event.Details(0, "Test", "Room", LocalDateTime.now().plusDays(1),
-                db.speakers().getFirst(), seats, 1001, 0, 0);
+                db.schedule().speakers().getFirst(), seats, 1001, 0, 0);
     }
 
     @Test void pricingAndLimits() {
@@ -71,8 +71,8 @@ class ReservationTest {
         String reference = service.bookings.reserve(event, Event.Ticket.Student).reference();
         assertThrows(IllegalStateException.class, () -> service.bookings.reserve(event, Event.Ticket.Standard));
         db.close();
-        db = new SqliteRepository(url);
-        service = new ReservationService(db, db, db);
+        db = new SqliteDatabase(url);
+        service = new ReservationService(db.accounts(), db.schedule(), db.bookings());
         admin();
         assertEquals(reference, service.bookings.bookings().getFirst().reference());
         assertEquals(2000, service.schedule.events().getFirst().data().revenue());
@@ -119,8 +119,8 @@ class ReservationTest {
         assertEquals(3, service.bookings.bookings().size());
         service.bookings.cancel(service.bookings.bookings().getFirst());
         db.close();
-        db = new SqliteRepository(url);
-        service = new ReservationService(db, db, db);
+        db = new SqliteDatabase(url);
+        service = new ReservationService(db.accounts(), db.schedule(), db.bookings());
         sam();
         assertEquals(2, service.bookings.bookings().size());
         try (var connection = DriverManager.getConnection(url);
@@ -153,7 +153,7 @@ class ReservationTest {
             sql.executeUpdate("ALTER TABLE users DROP COLUMN scope");
             sql.executeUpdate("ALTER TABLE users DROP COLUMN login");
             sql.executeUpdate("CREATE TRIGGER reject_insert BEFORE INSERT ON bookings BEGIN SELECT RAISE(ABORT,'test failure'); END");
-            assertThrows(Conflict.class, () -> new SqliteRepository(url, KEYS));
+            assertThrows(Conflict.class, () -> new SqliteDatabase(url, KEYS));
             try (var row = sql.executeQuery("SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM events), user_version FROM pragma_user_version")) {
                 assertTrue(row.next());
                 assertEquals(0, row.getInt(1));
@@ -251,8 +251,8 @@ class ReservationTest {
         try (var connection = DriverManager.getConnection(url); var sql = connection.createStatement()) {
             removeDuration(sql);
         }
-        db = new SqliteRepository(url);
-        service = new ReservationService(db, db, db);
+        db = new SqliteDatabase(url);
+        service = new ReservationService(db.accounts(), db.schedule(), db.bookings());
         admin();
         assertEquals(78, service.bookings.bookings().size());
         assertTrue(service.schedule.events().stream().allMatch(e -> e.data().minutes() == 60));
@@ -260,8 +260,8 @@ class ReservationTest {
     }
 
     @Test void firstRunHasNoDemoAccessAndOnlyOneAdmin() throws Exception {
-        try (var local = new SqliteRepository("jdbc:sqlite::memory:")) {
-            var session = new ReservationService(local, local, local);
+        try (var local = new SqliteDatabase("jdbc:sqlite::memory:")) {
+            var session = new ReservationService(local.accounts(), local.schedule(), local.bookings());
             assertTrue(session.accounts.needsAdmin());
             session.accounts.setup("owner@example.com", KEYS.admin());
             assertFalse(session.accounts.needsAdmin());
@@ -294,11 +294,11 @@ class ReservationTest {
         service.schedule.save(slot(0, "Room", midnight.minusMinutes(30), first, 90));
         var conflict = slot(0, "ROOM", midnight, second, 20);
         assertThrows(Conflict.class, () -> service.schedule.save(conflict));
-        assertThrows(Conflict.class, () -> db.save(conflict));
+        assertThrows(Conflict.class, () -> db.schedule().save(conflict));
         assertThrows(Conflict.class, () -> service.schedule.save(slot(0, "Elsewhere", midnight, first, 20)));
         service.schedule.save(slot(0, "Room", midnight.plusHours(1), first, 30));
         int id = service.schedule.events().getLast().data().id();
-        assertThrows(Conflict.class, () -> db.save(slot(id, "Room", midnight.plusMinutes(59), first, 30)));
+        assertThrows(Conflict.class, () -> db.schedule().save(slot(id, "Room", midnight.plusMinutes(59), first, 30)));
         assertThrows(ValidationException.class, () -> slot(0, "Room", midnight, first, 0));
     }
 
@@ -313,7 +313,7 @@ class ReservationTest {
     }
 
     @Test void revokedManagerCannotKeepUsingOldSession() {
-        var other = new ReservationService(db, db, db);
+        var other = new ReservationService(db.accounts(), db.schedule(), db.bookings());
         other.accounts.login("Morgan", KEYS.manager());
         var user = other.accounts.current();
         admin();
@@ -333,7 +333,7 @@ class ReservationTest {
 
     @Test void categoryAdviceHandlesMidnightAndLargeVenues() {
         var midnight = LocalDateTime.now().plusDays(2).toLocalDate().atStartOfDay();
-        Event.Details small = slot(0, "Room", midnight, db.speakers().getFirst(), 60).data();
+        Event.Details small = slot(0, "Room", midnight, db.schedule().speakers().getFirst(), 60).data();
         assertEquals(midnight.minusMinutes(10), new Workshop(small).recommendedArrival());
         assertEquals(midnight, new Lecture(small).recommendedArrival());
         var smallConcert = details(300);

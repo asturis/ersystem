@@ -8,10 +8,12 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import java.nio.file.*;
 import java.sql.SQLException;
+import java.util.logging.Level;
 
+/** JavaFX entry point. Opens the local database, wires services to repositories and switches screens. */
 public final class ReservationApp extends Application {
-    private SqliteRepository localDb;
-    private SqliteRepository demoDb;
+    private SqliteDatabase localDb;
+    private SqliteDatabase demoDb;
     private final DemoData.Keys keys = DemoData.Keys.generate();
     private ReservationService local;
     private Throwable startupFailure;
@@ -23,8 +25,9 @@ public final class ReservationApp extends Application {
         try {
             var directory = Path.of(System.getProperty("user.home"), ".ersystem");
             Files.createDirectories(directory);
-            localDb = new SqliteRepository("jdbc:sqlite:" + directory.resolve("events.db"));
-            setup = localDb.needsAdmin();
+            AppLog.writeTo(directory);
+            localDb = new SqliteDatabase("jdbc:sqlite:" + directory.resolve("events.db"));
+            setup = localDb.accounts().needsAdmin();
         } catch (Exception | LinkageError error) {
             startupFailure = error;
         }
@@ -33,7 +36,7 @@ public final class ReservationApp extends Application {
     @Override public void start(Stage window) {
         try {
             Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> {
-                error.printStackTrace();
+                AppLog.LOG.log(Level.SEVERE, "Uncaught error on the JavaFX thread", error);
                 if (window.isShowing()) {
                     new Alert(Alert.AlertType.ERROR, "Unexpected error. Please reopen this view.").showAndWait();
                 } else Platform.exit();
@@ -41,7 +44,7 @@ public final class ReservationApp extends Application {
             if (startupFailure != null) throw new StorageException("Could not open the database.", startupFailure);
             show(window, localDb, setup);
         } catch (Exception | LinkageError ex) {
-            ex.printStackTrace();
+            AppLog.LOG.log(Level.SEVERE, "Startup failed", ex);
             try {
                 new Alert(Alert.AlertType.ERROR, "Startup failed. " + Dialogs.explain(ex)).showAndWait();
             } finally {
@@ -50,10 +53,17 @@ public final class ReservationApp extends Application {
         }
     }
 
-    void show(Stage window, SqliteRepository db, boolean firstRun) {
+    /** Wires the services to one database. Dependency inversion: services only see the interfaces. */
+    static ReservationService services(SqliteDatabase db) {
+        var services = new ReservationService(db.accounts(), db.schedule(), db.bookings());
+        services.bookings.subscribe(notice -> AppLog.LOG.info(notice.describe()));
+        return services;
+    }
+
+    void show(Stage window, SqliteDatabase db, boolean firstRun) {
         stage = window;
         localDb = db;
-        local = new ReservationService(db, db, db);
+        local = services(db);
         setup = firstRun;
         jobs = new FxJobs(stage);
         var scene = new Scene(new StackPane(), 1210, 760);
@@ -75,8 +85,8 @@ public final class ReservationApp extends Application {
 
     private void demo(User.Role role) {
         jobs.run(() -> {
-            if (demoDb == null) demoDb = new SqliteRepository("jdbc:sqlite::memory:", keys);
-            var session = new ReservationService(demoDb, demoDb, demoDb);
+            if (demoDb == null) demoDb = new SqliteDatabase("jdbc:sqlite::memory:", keys);
+            var session = services(demoDb);
             switch (role) {
                 case Administrator -> session.accounts.login("admin@example.com", keys.admin());
                 case Manager -> session.accounts.login("Morgan", keys.manager());
@@ -103,7 +113,7 @@ public final class ReservationApp extends Application {
         try (var primary = localDb; var samples = demoDb) {
             // Closing both resources also handles a failure in one close operation.
         } catch (SQLException ex) {
-            ex.printStackTrace();
+            AppLog.LOG.log(Level.WARNING, "Could not close the database", ex);
         }
     }
 }

@@ -91,3 +91,4 @@
     -fx-padding: 0;
     -fx-shape: "";
 }
+.notice { -fx-background-color: #dfecf7; -fx-text-fill: #305984; -fx-background-radius: 5; -fx-padding: 8 10; -fx-font-size: 12px; }

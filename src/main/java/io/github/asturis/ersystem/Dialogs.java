@@ -5,14 +5,19 @@ import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.*;
 import java.util.Objects;
+import java.util.logging.Level;
 
 /** Shared window-modal layout for forms, confirmations and errors. */
 final class Dialogs {
+    /**
+     * Turns a failure into a message for the user. Expected business errors show their own text.
+     * Technical failures, and business errors that wrap a JDBC cause, are written to the log.
+     */
     static String explain(Throwable failure) {
-        if (failure.getCause() != null || !(failure instanceof ValidationException || failure instanceof ReservationException))
-            failure.printStackTrace();
-        return failure instanceof ValidationException || failure instanceof ReservationException
-                ? failure.getMessage() : "An unexpected error occurred. Please try again.";
+        boolean expected = failure instanceof ValidationException || failure instanceof ReservationException;
+        if (!expected) AppLog.LOG.log(Level.SEVERE, "Unexpected failure", failure);
+        else if (failure.getCause() != null) AppLog.LOG.log(Level.WARNING, failure.getMessage(), failure);
+        return expected ? failure.getMessage() : "An unexpected error occurred. Please try again.";
     }
 
     static void style(java.util.List<String> stylesheets) {
@@ -20,7 +25,7 @@ final class Dialogs {
             var url = Objects.requireNonNull(Dialogs.class.getResource("style.css"), "Missing style.css");
             stylesheets.add(url.toExternalForm());
         } catch (RuntimeException ex) {
-            System.err.println("Using default JavaFX controls. " + ex);
+            AppLog.LOG.warning("Using default JavaFX controls. " + ex);
         }
     }
 
