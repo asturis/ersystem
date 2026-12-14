@@ -37,7 +37,7 @@ The form converts decimal text through BigDecimal and intValueExact. SQLite stor
 
 ### 2.2 Responsibility and access control
 
-ReservationApp supplies the SQLite adapter to ReservationService, which assembles AccountService, ScheduleService and BookingService. Their storage dependencies are AccountRepository, ScheduleRepository and BookingRepository respectively. AttendanceReport totals only authorized events. Event.occupancyPercent handles rounding, and ReportView renders the results. Each contract groups operations on related records. For example, a test double could simulate an unavailable repository without starting JavaFX. The integration tests use real SQLite files to exercise foreign keys and transactions.
+ReservationApp opens SqliteDatabase and passes its three repositories to ReservationService, which assembles AccountService, ScheduleService and BookingService. Their storage dependencies are AccountRepository, ScheduleRepository and BookingRepository respectively. SqliteDatabase owns the connection, migrations and error translation, while SqliteAccountRepository, SqliteScheduleRepository and SqliteBookingRepository each hold the SQL for one interface. AttendanceReport totals only authorized events. Event.occupancyPercent handles rounding, and ReportView renders the results. Each contract groups operations on related records. ServiceTest uses in-memory test doubles for all three interfaces and simulates an unavailable repository without SQLite or JavaFX. The integration tests use real SQLite files to exercise foreign keys and transactions.
 
 Login verifies a salted PBKDF2 hash. Self-registration always creates a participant. The administrator can also register managers. The first name supplies the login. If Sam already exists, saveAccount tries sam2, sam3 and so on. Editing only a surname preserves that suffix. A unique index guards the final write. The revised forms ask for a password of at least eight characters and confirmation. Editing a surname leaves the existing password hash intact. The sidebar exposes the relevant actions, and the service checks administrator privileges or the manager’s category before writes to the schedule. The booking query restricts participants to their own rows. Cancellation checks ownership again. The first local administrator chooses an email and password. A conditional insert prevents a second setup. Demo shortcuts open a separate in-memory database with random session credentials.
 
@@ -45,7 +45,7 @@ Login verifies a salted PBKDF2 hash. Self-registration always creates a particip
 
 The event list derives remaining seats from capacity minus the number of booking rows. SQL uses a left join so empty events still appear. A booking has a unique event and participant pair. A trigger checks the current row count at insertion, which protects the last seat even if the form still shows an old value. A second trigger rejects a capacity reduction below the number of bookings.
 
-A participant may also keep an old price on screen while a manager edits the schedule. The conditional INSERT checks event identity, price, type, start, duration, title, venue and presenter in one statement. A mismatch produces an error and no ticket. After insertion, BookingService returns an immutable BookingConfirmed event. The JavaFX task’s success callback delivers the reference, price and recommended arrival to Forms.showConfirmation. Each event subtype calculates its own arrival guidance, with additional lead time for concerts above 300 seats. Cancellation deletes the booking, releasing the seat without a separate counter update.
+A participant may also keep an old price on screen while a manager edits the schedule. The conditional INSERT checks event identity, price, type, start, duration, title, venue and presenter in one statement. A mismatch produces an error and no ticket. After insertion, BookingService publishes an immutable BookingConfirmed notice to its BookingListener observers and returns it. If the last seat was taken it also publishes EventSoldOut, and a cancellation publishes BookingCancelled. ReservationApp logs every notice and the workspace shows the latest one in the sidebar. The JavaFX task’s success callback delivers the reference, price and recommended arrival to Forms.showConfirmation. Each event subtype calculates its own arrival guidance, with additional lead time for concerts above 300 seats. Cancellation deletes the booking, releasing the seat without a separate counter update.
 
 ### 2.4 Database changes and recovery
 
@@ -57,11 +57,11 @@ Initialization disables auto-commit and commits schema, sample rows and PRAGMA u
 
 Application.init performs database initialization on the JavaFX launcher thread. Application.start creates controls on the JavaFX application thread. Forms capture control values before submitting work. FxJobs serializes JDBC calls and password hashing on one worker. JavaFX Task success and failure handlers restore the controls on the application thread. The window uses implicit exit. Application.stop queues connection closure after any pending write and shuts down the worker.
 
-Startup errors are logged and displayed through a standard alert independent of the custom stylesheet. Missing CSS falls back to default controls. The registration, speaker, event and ticket dialogs block their owner until closed. Invalid input consumes the submit action so the same form retains its values and shows a correction. Deletion and cancellation require a separate confirmation.
+AppLog writes stack traces and JDBC causes to a rotating file in the .ersystem folder, while dialogs show a short message. Startup errors are logged and displayed through a standard alert independent of the custom stylesheet. Missing CSS falls back to default controls. The registration, speaker, event and ticket dialogs block their owner until closed. Invalid input consumes the submit action so the same form retains its values and shows a correction. Deletion and cancellation require a separate confirmation.
 
 ## 3. Verification
 
-The Java 21 run passed 21 domain and database checks plus the JavaFX walkthrough.
+The Java 21 run passed 21 domain and database checks, 9 service checks with in-memory repositories and the JavaFX walkthrough (31 tests).
 
 | Risk | Experiment | Expected and observed result |
 |---|---|---|
@@ -77,6 +77,9 @@ The Java 21 run passed 21 domain and database checks plus the JavaFX walkthrough
 | Integrity on upgrade | Reopen a version 3 fixture after dropping duration and its triggers | All 78 bookings retained, €1,389.69 total and 60-minute durations |
 | Room or speaker conflict | Create overlapping sessions across midnight and a session starting at the previous end | Overlaps rejected, adjacent slot accepted |
 | Changed permissions | Revoke a manager’s scope in another session | Existing session denied schedule and booking access |
+| Notifications | Take the last of two seats, then cancel | BookingConfirmed and EventSoldOut, then BookingCancelled |
+| Storage failure | Repository double throws StorageException on reserve | Message “Database busy. Please retry.”, no booking and no notice |
+| Report export | Title with a comma, quotes and a leading equals sign | Quoted cell, neutralized formula, totals line |
 
 A clean fixture contains 12 events, 11 speakers and 78 bookings with a combined ticket value of €1,389.69. Reserving a student seat for Printmaking studio adds exactly €20.00. The illustrated report then shows 79 seats and €1,409.69. The figures in an existing installation depend on its prior data.
 

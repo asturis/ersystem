@@ -42,19 +42,25 @@ flowchart TD
   ReservationService --> BookingService
   ScheduleService --> AttendanceReport
   BookingService --> Event
-  BookingService --> BookingConfirmed
+  BookingService -- publishes --> BookingNotice
+  BookingNotice --> BookingListener
+  ReservationApp -. subscribes audit log .-> BookingListener
+  Workspace -. subscribes banner .-> BookingListener
   AccountService --> AccountRepository
-  SqliteRepository -. implements .-> AccountRepository
+  SqliteAccountRepository -. implements .-> AccountRepository
   ScheduleService --> ScheduleRepository
-  SqliteRepository -. implements .-> ScheduleRepository
+  SqliteScheduleRepository -. implements .-> ScheduleRepository
   BookingService --> BookingRepository
-  SqliteRepository -. implements .-> BookingRepository
-  SqliteRepository --> DemoData
-  SqliteRepository --> Passwords
-  SqliteRepository --> JDBC --> DB[(SQLite)]
+  SqliteBookingRepository -. implements .-> BookingRepository
+  SqliteAccountRepository --> SqliteDatabase
+  SqliteScheduleRepository --> SqliteDatabase
+  SqliteBookingRepository --> SqliteDatabase
+  SqliteDatabase --> DemoData
+  SqliteAccountRepository --> Passwords
+  SqliteDatabase --> JDBC --> DB[(SQLite)]
 ```
 
-ReservationApp opens the connection in init on the launcher thread and injects the repository into the service. Forms collect input. The service enforces permissions and timing. The repository translates rows into domain objects and parameterizes SQL. Initial schema creation and demo data share a transaction.
+ReservationApp opens SqliteDatabase in init on the launcher thread and injects its three repositories into the services. SqliteDatabase owns the connection, migrations and translation of SQLite errors; each Sqlite*Repository holds the SQL for one interface. DemoData seeds a new demo through the same interfaces. Forms collect input. The service enforces permissions and timing. The repository translates rows into domain objects and parameterizes SQL. Initial schema creation and demo data share a transaction.
 
 ## Class diagram
 
@@ -84,7 +90,7 @@ classDiagram
     accounts()
     changePassword()
   }
-  AccountRepository <|.. SqliteRepository
+  AccountRepository <|.. SqliteAccountRepository
   AccountService --> AccountRepository
   class ScheduleRepository {
     <<interface>>
@@ -92,23 +98,44 @@ classDiagram
     speakers()
     save()
   }
-  ScheduleRepository <|.. SqliteRepository
+  ScheduleRepository <|.. SqliteScheduleRepository
   ScheduleService --> ScheduleRepository
   class BookingRepository {
     <<interface>>
     bookings()
     reserve()
+    seatsLeft()
     cancel()
   }
-  BookingRepository <|.. SqliteRepository
+  BookingRepository <|.. SqliteBookingRepository
+  SqliteAccountRepository --> SqliteDatabase
+  SqliteScheduleRepository --> SqliteDatabase
+  SqliteBookingRepository --> SqliteDatabase
   BookingService --> BookingRepository
   ReservationService *-- AccountService
   ReservationService *-- ScheduleService
   ReservationService *-- BookingService
   ScheduleService --> AccountService
   BookingService --> AccountService
-  BookingService --> BookingConfirmed
+  class BookingNotice {
+    <<sealed interface>>
+    describe() String
+  }
+  class BookingListener {
+    <<interface>>
+    onNotice(BookingNotice)
+  }
+  BookingNotice <|.. BookingConfirmed
+  BookingNotice <|.. BookingCancelled
+  BookingNotice <|.. EventSoldOut
+  BookingService --> BookingListener : notifies
+  BookingListener ..> BookingNotice
   ScheduleService --> AttendanceReport
+  class AttendanceReport {
+    seats() long
+    cents() long
+    toCsv() String
+  }
   AccountService --> User
   ReservationApp --> ReservationService
   Forms --> ReservationService
@@ -190,13 +217,22 @@ Arrival guidance is optional. Workshops recommend arriving ten minutes before th
 | Forms.showConfirmation | Handle the immutable BookingConfirmed result in the initiating JavaFX window. |
 | ScheduleService.report, Event.occupancyPercent | Restrict reports to staff, calculate percentages and supply AttendanceReport with the visible events. |
 | Event.recommendedArrival | Dispatch workshop preparation, lecture start or concert entry advice. |
-| SqliteRepository.migrate, createSchema, seed | Upgrade the database by version and create the initial schema, accounts and sample events. |
-| SqliteRepository.events, bookings, speakers | Aggregate attendance and ticket value, scope booking visibility and retrieve the speaker directory. |
-| SqliteRepository.save, delete, reserve, cancel | Persist edits, enforce foreign keys and store or release reservations. |
+| SqliteDatabase.migrate, createSchema, update, query | Upgrade the database by version, run parameterized statements and translate SQLite errors into Conflict or StorageException. |
+| SqliteScheduleRepository.events, speakers, SqliteBookingRepository.bookings, seatsLeft | Aggregate attendance and ticket value, scope booking visibility and retrieve the speaker directory. |
+| Sqlite*Repository.save, delete, reserve, cancel | Persist edits, refuse deleting events with bookings and store or release reservations. |
+| BookingService.subscribe, BookingListener.onNotice, BookingNotice.describe | Observer for booking status changes: confirmations, cancellations and sold-out events feed the audit log and the sidebar notice. |
+| AttendanceReport.toCsv, ReportView.export | Write the visible report and totals as CSV with RFC 4180 quoting. |
+| AppLog.writeTo, Dialogs.explain | Send stack traces and JDBC causes to a rotating log file while users see a short message. |
 | Passwords.encode, matches | Generate a random salt and compare PBKDF2-HMAC-SHA256 hashes. |
-| DemoData.populate | Insert extra attendees and sessions once, then use the same pricing logic as ordinary reservations. |
+| DemoData.populate | Insert the staff accounts, extra attendees and sessions once through the repository interfaces, then use the same pricing logic as ordinary reservations. |
 | Dialogs.create, message, style | Apply window modality, consistent buttons and styling with a fallback if CSS is missing. |
 
 ## Test coverage
 
-The full run contains 21 ReservationTest cases and a ScreenTest walkthrough. ReservationTest exercises pricing and limits, invalid credentials, role checks, speaker and event changes, duplicate and stale reservations, restricted deletion, reopening the database, cancellation and report totals. Additional tests cover version 3 upgrades, overlap boundaries, changed manager access, password changes, duplicate logins and first-run isolation. ScreenTest signs in with all three roles, confirms a student ticket through a modal dialog, visits the roster and report, and saves an event. Additional checks cover rollback after a forced SQLite error, one-time seeding, stale ticket offers, past dates, filter updates and price changes. The [illustrated manual](ERSystem.pdf#page=11) shows the same workflow.
+The full run contains 21 ReservationTest cases, 9 ServiceTest cases and a ScreenTest walkthrough (31 tests). ServiceTest uses in-memory test doubles for all three repositories: it checks the published notices, a simulated StorageException that produces no booking or notice, a failing listener that cannot undo a booking, and CSV quoting. ReservationTest exercises pricing and limits, invalid credentials, role checks, speaker and event changes, duplicate and stale reservations, restricted deletion, reopening the database, cancellation and report totals. Additional tests cover version 3 upgrades, overlap boundaries, changed manager access, password changes, duplicate logins and first-run isolation. ScreenTest signs in with all three roles, confirms a student ticket through a modal dialog, visits the roster and report, and saves an event. Additional checks cover rollback after a forced SQLite error, one-time seeding, stale ticket offers, past dates, filter updates and price changes. The [illustrated manual](ERSystem.pdf#page=11) shows the same workflow.
+
+## Notifications and logging
+
+BookingService is the subject of an observer pattern. `subscribe(BookingListener)` returns a `Runnable` that removes the listener, so a workspace detaches itself on sign-out. After a successful write the service publishes one of three records of the sealed `BookingNotice` interface: `BookingConfirmed`, `BookingCancelled` or `EventSoldOut` (the status change when the last seat is taken, checked with `BookingRepository.seatsLeft`). ReservationApp records every notice in the log as an audit trail, and Workspace shows the latest one in the sidebar. Listener failures are logged and never roll back a stored booking.
+
+`AppLog` writes to `ersystem-0.log` and `ersystem-1.log` in `%USERPROFILE%\.ersystem` (1 MB each, rotating). Unexpected exceptions and wrapped JDBC causes go there with stack traces; dialogs show only the message from `Dialogs.explain`.

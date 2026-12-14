@@ -4,13 +4,13 @@
 <text x="106" y="65" text-anchor="start" font-weight="normal">LoginView, Workspace, DirectoryViews, ReportView, Forms and FxJobs</text>
 <rect x="94" y="114" width="712" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="115" width="710" height="36" fill="#e1edef"/>
 <text x="450" y="139" text-anchor="middle" font-weight="bold">Application and domain</text>
-<text x="106" y="175" text-anchor="start" font-weight="normal">AccountService, ScheduleService, BookingService, Event and AttendanceReport</text>
+<text x="106" y="175" text-anchor="start" font-weight="normal">Services, Event hierarchy, AttendanceReport, BookingNotice</text>
 <rect x="94" y="224" width="712" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="225" width="710" height="36" fill="#e1edef"/>
 <text x="450" y="249" text-anchor="middle" font-weight="bold">Repository interfaces</text>
 <text x="106" y="285" text-anchor="start" font-weight="normal">AccountRepository     •     ScheduleRepository     •     BookingRepository</text>
 <rect x="94" y="350" width="420" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="351" width="418" height="36" fill="#e1edef"/>
-<text x="304" y="375" text-anchor="middle" font-weight="bold">SqliteRepository</text>
-<text x="106" y="411" text-anchor="start" font-weight="normal">Prepared statements and migrations</text>
+<text x="304" y="375" text-anchor="middle" font-weight="bold">SqliteDatabase + 3 repositories</text>
+<text x="106" y="411" text-anchor="start" font-weight="normal">Prepared statements, migrations</text>
 <rect x="626" y="350" width="215" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="627" y="351" width="213" height="36" fill="#e1edef"/>
 <text x="733.5" y="375" text-anchor="middle" font-weight="bold">SQLite</text>
 <text x="638" y="411" text-anchor="start" font-weight="normal">events.db or memory</text>

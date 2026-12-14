@@ -36,15 +36,15 @@ A workshop has one place left. Two participants can open the same offer before e
 = System design
 == Architecture and responsibilities
 
-Figure 2 follows a request from a JavaFX form to SQLite. The user interface captures the ticket selection. BookingService checks the participant and the event. SqliteRepository submits a parameterized statement through JDBC.
+Figure 2 follows a request from a JavaFX form to SQLite. The user interface captures the ticket selection. BookingService checks the participant and the event. SqliteBookingRepository submits a parameterized statement through the shared SqliteDatabase connection.
 
 #diagram("architecture", [Layer dependencies and persistence interfaces])
 
-*Dependency inversion.* ReservationService assembles three services for one workspace. AccountService receives AccountRepository, ScheduleService receives ScheduleRepository and BookingService receives BookingRepository. The latter two share the same AccountService. ReservationApp supplies the SQLite implementation. None of the three services imports JDBC or JavaFX.
+*Dependency inversion.* ReservationService assembles three services for one workspace. AccountService receives AccountRepository, ScheduleService receives ScheduleRepository and BookingService receives BookingRepository. The latter two share the same AccountService. ReservationApp opens a SqliteDatabase and passes its three repositories to the services. None of the three services imports JDBC or JavaFX. ServiceTest replaces all three repositories with in-memory test doubles, which confirms that the services depend only on the interfaces.
 
-*Single responsibility.* AccountService authenticates users and checks roles. ScheduleService checks assignments and timetable conflicts. BookingService controls confirmation and cancellation. AttendanceReport derives totals from one authorized list. Event.occupancyPercent rounds each row. ReportView renders those results.
+*Single responsibility.* AccountService authenticates users and checks roles. ScheduleService checks assignments and timetable conflicts. BookingService controls confirmation and cancellation. SqliteDatabase owns the connection, migrations and error translation. SqliteAccountRepository, SqliteScheduleRepository and SqliteBookingRepository each contain the SQL for one interface. DemoData inserts the sample programme through the same interfaces. AttendanceReport derives totals from one authorized list and exports them as CSV. Event.occupancyPercent rounds each row. ReportView renders those results.
 
-*Events and threading.* FxJobs runs database calls on one worker. After insertion, BookingService returns an immutable BookingConfirmed event. The JavaFX Task success handler delivers it to Forms.showConfirmation in the initiating window. Failed inserts follow the error handler and produce no confirmation.
+*Events and threading.* BookingService is an observable subject. Listeners implement BookingListener and register through subscribe, which returns an action that removes them again. After a successful write the service publishes a BookingNotice. This sealed interface has three record types: BookingConfirmed, BookingCancelled, and EventSoldOut, which reports the status change when the last seat is taken. Each notice describes itself. ReservationApp subscribes an audit logger, and the workspace shows the latest notice in the sidebar. A failing listener is logged and cannot undo a stored booking. FxJobs runs database calls on one worker. The JavaFX Task success handler also delivers BookingConfirmed to Forms.showConfirmation in the initiating window. Failed inserts follow the error handler and publish nothing.
 
 *Lifecycle.* Initialization runs before the first window. If opening the file fails, start displays a standard alert and exits. Missing CSS leaves default controls available. On exit, stop queues connection closure after pending work.
 
@@ -70,7 +70,7 @@ The SQLite file contains five tables. A speaker may present several events. Each
 
 *Integrity.* A CHECK constraint requires positive capacity. NOT NULL makes the participant, event, ticket type and agreed price mandatory. UNIQUE prevents a second booking for the same participant and event. Foreign keys block deletion of a speaker with scheduled events or a user with tickets. Two triggers check seat availability on insertion and reject capacity reductions below attendance. Two more triggers reject overlapping use of a venue or speaker. Each connection enables foreign keys. A trigger can abort a conflicting statement (SQLite, n.d.-a, n.d.-b).
 
-*Query design.* A left join keeps events with no bookings. Counting the booking identifier gives zero for these events. Counting all joined rows would give one. Coalescing an empty sum to zero keeps a free or empty event in the report. Seat availability is capacity minus that count. SqliteRepository.events groups by event ID and calculates the two quantities in one query.
+*Query design.* A left join keeps events with no bookings. Counting the booking identifier gives zero for these events. Counting all joined rows would give one. Coalescing an empty sum to zero keeps a free or empty event in the report. Seat availability is capacity minus that count. SqliteScheduleRepository.events groups by event ID and calculates the two quantities in one query.
 
 #align(center)[#raw("count(b.id) booked, coalesce(sum(b.price),0) revenue")]
 
@@ -90,23 +90,29 @@ Table 1 follows the main operations from login to confirmation. AccountService.s
   [Event.price], [Returns the agreed amount in integer cents.],
   [Event.recommendedArrival], [Calculates the suggested arrival for this event.],
   [BookingService.reserve], [Checks role and time, then returns BookingConfirmed after a successful insert.],
-  [SqliteRepository.reserve], [Matches the displayed offer and returns the new booking identifier.],
+  [BookingService.subscribe], [Registers a BookingListener and returns its removal action.],
+  [SqliteBookingRepository.reserve], [Matches the displayed offer and returns the new booking identifier.],
   [BookingService.cancel], [Rechecks visibility and time before releasing a seat.],
   [ScheduleService.report], [Builds an AttendanceReport for authorized staff.],
-  [SqliteRepository.migrate], [Applies outstanding schema changes by version.],
+  [AttendanceReport.toCsv], [Exports the rows and totals as CSV with quoted cells.],
+  [SqliteDatabase.migrate], [Applies outstanding schema changes by version.],
 ))
 
 *Confirmation.* The insert requires a matching title, venue, speaker, price, category, start and duration. If the stored offer changed, the SELECT returns no row and the form stays open. A unique constraint prevents the same participant booking twice. The capacity trigger counts existing tickets at insertion, when a displayed seat count may already be stale.
 
 *Credentials.* Passwords.encode uses a random 16-byte salt and a 256-bit PBKDF2-HMAC-SHA256 result. The 600,000 iterations follow the OWASP work factor for this algorithm (OWASP Foundation, n.d.). Passwords.matches compares the derived values.
 
-*Exceptions.* ValidationException identifies a field to correct. AccessDenied blocks unauthorized actions. Conflict reports a changed offer or occupied room. StorageException retains the JDBC cause for diagnostics. Dialogs.explain presents a safe message. A failed submission leaves the modal form open for correction.
+*Exceptions.* ValidationException identifies a field to correct. AccessDenied blocks unauthorized actions. Conflict reports a changed offer or occupied room. StorageException retains the JDBC cause for diagnostics. Dialogs.explain presents a safe message and writes unexpected failures, with their stack traces, to the log. AppLog keeps two rotating files, #raw("ersystem-0.log") and #raw("ersystem-1.log"), in the #raw(".ersystem") folder. The same log records each booking notice as an audit trail. A failed submission leaves the modal form open for correction. Deleting an event with bookings is refused with the number of tickets to cancel first.
 
 #pagebreak()
 
 == Verification and results
 
-On Java 21, all 22 JUnit 5 tests passed with no failures, errors or skipped tests. ReservationTest contains 21 domain and SQLite tests. ScreenTest drives the JavaFX controls using disposable databases.
+On Java 21, all 31 JUnit 5 tests passed with no failures, errors or skipped tests. ReservationTest contains 21 domain and SQLite tests. ServiceTest contains 9 service tests that use in-memory repositories. ScreenTest drives the JavaFX controls using disposable databases.
+
+*Notifications and failures.* Taking the second of two seats published BookingConfirmed and then EventSoldOut. Cancelling published BookingCancelled. When the test repository raised a StorageException, the participant saw “Database busy. Please retry.”, and no booking or notice was produced. A listener that threw an exception was logged, and the booking was still stored. An unsubscribed listener received nothing.
+
+*Report export.* A title containing a comma and quotation marks was quoted according to RFC 4180. A title starting with an equals sign was prefixed so that a spreadsheet does not run it as a formula. The last line contained the seat and value totals.
 
 *Pricing and limits.* The pricingAndLimits test applied three student rates to 1,001 cents. The workshop, lecture and concert returned 801, 501 and 901 cents respectively. A workshop accepted 30 seats and rejected 31. After a price edit, the eleven existing Bookbinding tickets still totalled €193.29.
 
@@ -154,7 +160,7 @@ Search *Events* by title, venue or speaker. Filter by *Seats available*. Select 
   image("../images/reserve.png", width: 88%), image("../images/confirmed.png", width: 100%)),
   caption: [Student ticket preview and confirmation with suggested arrival])
 
-In *My bookings*, find the reference. Before the event starts, select the ticket and confirm *Cancel booking* to release the seat.
+In *My bookings*, find the reference. Before the event starts, select the ticket and confirm *Cancel booking* to release the seat. The blue notice above your name repeats the latest confirmation or cancellation. It also reports when you took the last seat.
 
 #pagebreak()
 == Managing an assigned category
@@ -194,7 +200,7 @@ Sign in with the administrator email. In *Accounts*, select *+ Add account*. Ent
 
 *Speakers and events.* Open *Speakers*, select *+ Add speaker*, enter the name and save. Correct any warning in the same form. To rename a presenter use *Edit speaker*. Reassign linked events before deleting a speaker. An administrator can create and edit events in all categories using the form in Figure 8.
 
-*Attendance.* Open *Bookings* to search the full roster or cancel a future ticket. Open *Report* for all categories. The three totals include events without bookings and tickets with a zero price.
+*Attendance.* Open *Bookings* to search the full roster or cancel a future ticket. Open *Report* for all categories. The three totals include events without bookings and tickets with a zero price. Press *Export CSV* and choose a file name to open the report in a spreadsheet. Managers can export the report for their category in the same way.
 
 #fig(crop("report", 16.9cm, 241, 145, 941, 270),
   caption: [Administrator totals and the first three event rows])
@@ -239,7 +245,7 @@ Open the project with JDK 21. In IntelliJ IDEA, run ReservationTest for the doma
 
 #heading(level: 2, numbering: none, outlined: false)[Project source code]
 
-The main package is #raw("io.github.asturis.ersystem"). Start at Launcher.main and ReservationApp.start. To trace a ticket, follow Forms.reserve, BookingService.reserve and SqliteRepository.reserve. The corresponding walkthrough is ScreenTest.walkthrough.
+The main package is #raw("io.github.asturis.ersystem"). Start at Launcher.main and ReservationApp.start. To trace a ticket, follow Forms.reserve, BookingService.reserve and SqliteBookingRepository.reserve. The corresponding walkthrough is ScreenTest.walkthrough.
 
 To inspect the stored data after a local booking, exit the application and open a copy of #raw(".ersystem/events.db") from your home folder in a SQLite viewer. Match the numeric part of the confirmation to the id in bookings. Follow event_id to events and participant to users. For a €20.00 ticket, the price column contains 2000. Demo rows exist only in memory.
 
