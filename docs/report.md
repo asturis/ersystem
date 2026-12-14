@@ -8,7 +8,7 @@ Object-Oriented Programming Practice · Topic 07 · Java 21 and JavaFX
 - [1. Architecture and data model](design.md) including use cases, class diagram, ER diagram, layers and method descriptions
 - [2. Implementation decisions](#2-implementation-decisions)
 - [3. Verification](#3-verification)
-- [4. Illustrated user manual](ERSystem.pdf#page=10)
+- [4. Illustrated user manual](ERSystem.pdf#page=11)
 - [Conclusions](#conclusions)
 - [Source code](#source-code)
 
@@ -37,7 +37,7 @@ The form converts decimal text through BigDecimal and intValueExact. SQLite stor
 
 ### 2.2 Responsibility and access control
 
-ReservationApp wires the concrete SQLite repository into ReservationService. Three constructor parameters express the service’s dependencies on AccountRepository, ScheduleRepository and BookingRepository. Each contract groups operations on related records. For example, a test double could simulate an unavailable repository without starting JavaFX. The integration tests use real SQLite files to exercise foreign keys and transactions.
+ReservationApp supplies the SQLite adapter to ReservationService, which assembles AccountService, ScheduleService and BookingService. Their storage dependencies are AccountRepository, ScheduleRepository and BookingRepository respectively. AttendanceReport totals only authorized events. Event.occupancyPercent handles rounding, and ReportView renders the results. Each contract groups operations on related records. For example, a test double could simulate an unavailable repository without starting JavaFX. The integration tests use real SQLite files to exercise foreign keys and transactions.
 
 Login verifies a salted PBKDF2 hash. Self-registration always creates a participant. The administrator can also register managers. The first name supplies the login. If Sam already exists, saveAccount tries sam2, sam3 and so on. Editing only a surname preserves that suffix. A unique index guards the final write. The revised forms ask for a password of at least eight characters and confirmation. Editing a surname leaves the existing password hash intact. The sidebar exposes the relevant actions, and the service checks administrator privileges or the manager’s category before writes to the schedule. The booking query restricts participants to their own rows. Cancellation checks ownership again. The first local administrator chooses an email and password. A conditional insert prevents a second setup. Demo shortcuts open a separate in-memory database with random session credentials.
 
@@ -45,7 +45,7 @@ Login verifies a salted PBKDF2 hash. Self-registration always creates a particip
 
 The event list derives remaining seats from capacity minus the number of booking rows. SQL uses a left join so empty events still appear. A booking has a unique event and participant pair. A trigger checks the current row count at insertion, which protects the last seat even if the form still shows an old value. A second trigger rejects a capacity reduction below the number of bookings.
 
-A participant may also keep an old price on screen while a manager edits the schedule. The conditional INSERT checks event identity, price, type, start, duration, title, venue and presenter in one statement. A mismatch produces an error and no ticket. The confirmation appears only after the insert returns a reference. Cancellation deletes the booking, releasing the seat without a separate counter update.
+A participant may also keep an old price on screen while a manager edits the schedule. The conditional INSERT checks event identity, price, type, start, duration, title, venue and presenter in one statement. A mismatch produces an error and no ticket. After insertion, BookingService returns an immutable BookingConfirmed event. The JavaFX task’s success callback delivers the reference, price and recommended arrival to Forms.showConfirmation. Each event subtype calculates its own arrival guidance, with additional lead time for concerts above 300 seats. Cancellation deletes the booking, releasing the seat without a separate counter update.
 
 ### 2.4 Database changes and recovery
 
@@ -61,8 +61,12 @@ Startup errors are logged and displayed through a standard alert independent of 
 
 ## 3. Verification
 
+The Java 21 run passed 21 domain and database checks plus the JavaFX walkthrough.
+
 | Risk | Experiment | Expected and observed result |
 |---|---|---|
+| Arrival guidance | Compare concert capacities 300 and 301, then a workshop at midnight | Concert lead times of 15 and 30 minutes, workshop arrival at 23:50 the previous day |
+| Report permissions | Request a report as a participant, then as administrator after a booking | Participant denied, administrator saw 79 tickets and €1,409.69 |
 | Incorrect polymorphic pricing | Price a 1,001-cent student ticket in each subtype | Workshop 801, lecture 501, concert 901 cents |
 | Inconsistent totals | Compare confirmed amounts before and after a price edit | Bookbinding retained €193.29 across 11 seats |
 | Overbooking | Submit two different participants using the same one-seat snapshot | Second insert rejected |

@@ -37,12 +37,17 @@ flowchart TD
   LoginView --> FxJobs
   DirectoryViews --> FxJobs
   FxJobs --> ReservationService
-  ReservationService --> Event
-  ReservationService --> AccountRepository
+  ReservationService --> AccountService
+  ReservationService --> ScheduleService
+  ReservationService --> BookingService
+  ScheduleService --> AttendanceReport
+  BookingService --> Event
+  BookingService --> BookingConfirmed
+  AccountService --> AccountRepository
   SqliteRepository -. implements .-> AccountRepository
-  ReservationService --> ScheduleRepository
+  ScheduleService --> ScheduleRepository
   SqliteRepository -. implements .-> ScheduleRepository
-  ReservationService --> BookingRepository
+  BookingService --> BookingRepository
   SqliteRepository -. implements .-> BookingRepository
   SqliteRepository --> DemoData
   SqliteRepository --> Passwords
@@ -62,6 +67,8 @@ classDiagram
     price(Ticket) int
     available() int
     studentPercent() int
+    recommendedArrival() LocalDateTime
+    occupancyPercent() int
   }
   Event <|-- Workshop
   Event <|-- Lecture
@@ -78,7 +85,7 @@ classDiagram
     changePassword()
   }
   AccountRepository <|.. SqliteRepository
-  ReservationService --> AccountRepository
+  AccountService --> AccountRepository
   class ScheduleRepository {
     <<interface>>
     events()
@@ -86,7 +93,7 @@ classDiagram
     save()
   }
   ScheduleRepository <|.. SqliteRepository
-  ReservationService --> ScheduleRepository
+  ScheduleService --> ScheduleRepository
   class BookingRepository {
     <<interface>>
     bookings()
@@ -94,8 +101,15 @@ classDiagram
     cancel()
   }
   BookingRepository <|.. SqliteRepository
-  ReservationService --> BookingRepository
-  ReservationService --> User
+  BookingService --> BookingRepository
+  ReservationService *-- AccountService
+  ReservationService *-- ScheduleService
+  ReservationService *-- BookingService
+  ScheduleService --> AccountService
+  BookingService --> AccountService
+  BookingService --> BookingConfirmed
+  ScheduleService --> AttendanceReport
+  AccountService --> User
   ReservationApp --> ReservationService
   Forms --> ReservationService
 ```
@@ -144,9 +158,9 @@ erDiagram
   }
 ```
 
-Each event has one speaker or performing group. ReservationService checks each proposed interval against the schedule. Version 4 adds minutes and insert/update triggers. An event may start exactly when another ends. A unique event and participant pair prevents duplicate reservations. SQLite triggers reject full events and capacity reductions below confirmed attendance. Cancellation deletes the booking. Its reference cannot be reused because the booking ID increments monotonically.
+Each event has one speaker or performing group. ScheduleService checks each proposed interval against the schedule. Version 4 adds minutes and insert/update triggers. An event may start exactly when another ends. A unique event and participant pair prevents duplicate reservations. SQLite triggers reject full events and capacity reductions below confirmed attendance. Cancellation deletes the booking. Its reference cannot be reused because the booking ID increments monotonically.
 
-The organizer flag marks the administrator. Manager accounts have a scope equal to one of the three event kinds. Participants have neither administrator access nor an assignment. The service and booking query enforce these distinctions. The administrator manages users through ReservationService.manageAccount. The login column stores a normalized first name with an optional numeric suffix or stays null for legacy email logins.
+The organizer flag marks the administrator. Manager accounts have a scope equal to one of the three event kinds. Participants have neither administrator access nor an assignment. The service and booking query enforce these distinctions. The administrator manages users through AccountService.manageAccount. The login column stores a normalized first name with an optional numeric suffix or stays null for legacy email logins.
 
 ## Pricing decisions
 
@@ -158,18 +172,24 @@ The organizer flag marks the administrator. Manager accounts have a scope equal 
 
 These are application defaults chosen for the demonstration. Administrators and assigned managers set the actual capacity within the limit and a standard price of €0 to €10,000. Integer cents avoid floating-point rounding. Student rates round to the nearest cent, with half cents rounded up. A booking stores the agreed amount, so editing the standard price leaves earlier tickets unchanged.
 
+Arrival guidance is optional. Workshops recommend arriving ten minutes before the start. Lectures use the start time. Concerts allow fifteen minutes for admission up to 300 seats and thirty above that threshold. The booking cutoff remains the scheduled start.
+
 ## Method guide
 
 | Class and methods | Purpose |
 |---|---|
 | Launcher.main, ReservationApp.init, start, stop | Launch JavaFX, open the user database and close the connection on exit. |
-| Workspace.navigate, TableViews.list, ReportView.render | Select role-specific screens, filter records and summarize ticket value and occupancy. |
+| Workspace.navigate, TableViews.list, ReportView.render | Select role-specific screens, filter records and display the authorized attendance report. |
 | FxJobs.submit, stop | Run JDBC and password work serially, return results through JavaFX Task handlers and queue connection closure after pending work. |
 | Event.Details.end, overlaps | Calculate local finishing time and compare intervals across midnight. |
 | Forms.form, account, speaker, event, reserve | Build modal editors, keep invalid input visible for correction and display confirmation after a successful insert. |
-| ReservationService.setup, login, logout, register, changePassword | Create the first administrator, authenticate, end a session, register participants and replace a verified password. |
-| ReservationService.signedIn, requireAdmin, requireManaged, checkUpcoming | Guard access and reject bookings or cancellations after the start. |
+| AccountService.setup, login, logout, register, changePassword | Create the first administrator, authenticate, end a session, register participants and replace a verified password. |
+| AccountService.signedIn, requireAdmin, ScheduleService.requireManaged, Event.requireUpcoming | Guard access and reject bookings or cancellations after the start. |
 | Event.Kind.create, Event.price, studentPercent, available | Construct the appropriate subtype, dispatch student pricing and derive remaining seats. |
+| BookingService.reserve, cancel | Confirm only a successful insert. Recheck ownership and time before cancellation. |
+| Forms.showConfirmation | Handle the immutable BookingConfirmed result in the initiating JavaFX window. |
+| ScheduleService.report, Event.occupancyPercent | Restrict reports to staff, calculate percentages and supply AttendanceReport with the visible events. |
+| Event.recommendedArrival | Dispatch workshop preparation, lecture start or concert entry advice. |
 | SqliteRepository.migrate, createSchema, seed | Upgrade the database by version and create the initial schema, accounts and sample events. |
 | SqliteRepository.events, bookings, speakers | Aggregate attendance and ticket value, scope booking visibility and retrieve the speaker directory. |
 | SqliteRepository.save, delete, reserve, cancel | Persist edits, enforce foreign keys and store or release reservations. |
@@ -179,4 +199,4 @@ These are application defaults chosen for the demonstration. Administrators and 
 
 ## Test coverage
 
-ReservationTest exercises pricing and limits, invalid credentials, role checks, speaker and event changes, duplicate and stale reservations, restricted deletion, reopening the database, cancellation and report totals. Additional tests cover version 3 upgrades, overlap boundaries, changed manager access, password changes, duplicate logins and first-run isolation. ScreenTest signs in with all three roles, confirms a student ticket through a modal dialog, visits the roster and report, and saves an event. Additional checks cover rollback after a forced SQLite error, one-time seeding, stale ticket offers, past dates, filter updates and price changes. The [illustrated manual](ERSystem.pdf#page=10) shows the same workflow.
+The full run contains 21 ReservationTest cases and a ScreenTest walkthrough. ReservationTest exercises pricing and limits, invalid credentials, role checks, speaker and event changes, duplicate and stale reservations, restricted deletion, reopening the database, cancellation and report totals. Additional tests cover version 3 upgrades, overlap boundaries, changed manager access, password changes, duplicate logins and first-run isolation. ScreenTest signs in with all three roles, confirms a student ticket through a modal dialog, visits the roster and report, and saves an event. Additional checks cover rollback after a forced SQLite error, one-time seeding, stale ticket offers, past dates, filter updates and price changes. The [illustrated manual](ERSystem.pdf#page=11) shows the same workflow.
