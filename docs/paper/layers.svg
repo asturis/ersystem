@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1000" viewBox="0 0 900 1000"><g font-family="Arial" fill="#192b3a">
+<rect x="312" y="4" width="280" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="313" y="5" width="278" height="36" fill="#e1edef"/>
+<text x="452" y="29" text-anchor="middle" font-size="18" font-weight="bold">Services</text>
+<text x="324" y="64" text-anchor="start" font-size="17">one set per workspace</text>
+<text x="324" y="90" text-anchor="start" font-size="17">+ Report-, Speaker-, VenueService</text>
+<rect x="616" y="4" width="280" height="116" fill="white" stroke="#254659" stroke-width="2"/><rect x="617" y="5" width="278" height="54" fill="#e1edef"/>
+<text x="756" y="26" text-anchor="middle" font-size="15" font-style="italic">«interface»</text>
+<text x="756" y="47" text-anchor="middle" font-size="18" font-weight="bold">BookingListener</text>
+<text x="628" y="82" text-anchor="start" font-size="17">onNotice(BookingNotice)</text>
+<text x="628" y="108" text-anchor="start" font-size="17">audit log, sidebar banner</text>
+<rect x="4" y="170" width="288" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="171" width="286" height="36" fill="#e1edef"/>
+<text x="148" y="195" text-anchor="middle" font-size="18" font-weight="bold">AccountService</text>
+<text x="16" y="230" text-anchor="start" font-size="17">signedIn(), login()</text>
+<rect x="306" y="170" width="288" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="307" y="171" width="286" height="36" fill="#e1edef"/>
+<text x="450" y="195" text-anchor="middle" font-size="18" font-weight="bold">EventService</text>
+<text x="318" y="230" text-anchor="start" font-size="17">find(), save()</text>
+<rect x="608" y="170" width="288" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="609" y="171" width="286" height="36" fill="#e1edef"/>
+<text x="752" y="195" text-anchor="middle" font-size="18" font-weight="bold">BookingService</text>
+<text x="620" y="230" text-anchor="start" font-size="17">reserve(), cancel()</text>
+<text x="868" y="162" text-anchor="start" font-size="15">*</text>
+<rect x="4" y="320" width="288" height="116" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="321" width="286" height="54" fill="#e1edef"/>
+<text x="148" y="342" text-anchor="middle" font-size="15" font-style="italic">«interface»</text>
+<text x="148" y="363" text-anchor="middle" font-size="18" font-weight="bold">AccountRepository</text>
+<text x="16" y="398" text-anchor="start" font-size="17">find(…Query)</text>
+<text x="16" y="424" text-anchor="start" font-size="17">save(), delete()</text>
+<rect x="306" y="320" width="288" height="116" fill="white" stroke="#254659" stroke-width="2"/><rect x="307" y="321" width="286" height="54" fill="#e1edef"/>
+<text x="450" y="342" text-anchor="middle" font-size="15" font-style="italic">«interface»</text>
+<text x="450" y="363" text-anchor="middle" font-size="18" font-weight="bold">EventRepository</text>
+<text x="318" y="398" text-anchor="start" font-size="17">find(…Query)</text>
+<text x="318" y="424" text-anchor="start" font-size="17">save(), delete()</text>
+<rect x="608" y="320" width="288" height="116" fill="white" stroke="#254659" stroke-width="2"/><rect x="609" y="321" width="286" height="54" fill="#e1edef"/>
+<text x="752" y="342" text-anchor="middle" font-size="15" font-style="italic">«interface»</text>
+<text x="752" y="363" text-anchor="middle" font-size="18" font-weight="bold">BookingRepository</text>
+<text x="620" y="398" text-anchor="start" font-size="17">find(…Query)</text>
+<text x="620" y="424" text-anchor="start" font-size="17">save(), delete()</text>
+<rect x="4" y="540" width="288" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="541" width="286" height="36" fill="#e1edef"/>
+<text x="148" y="565" text-anchor="middle" font-size="18" font-weight="bold">SqliteAccountRepository</text>
+<text x="16" y="600" text-anchor="start" font-size="17">parameterized SQL</text>
+<rect x="306" y="540" width="288" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="307" y="541" width="286" height="36" fill="#e1edef"/>
+<text x="450" y="565" text-anchor="middle" font-size="18" font-weight="bold">SqliteEventRepository</text>
+<text x="318" y="600" text-anchor="start" font-size="17">parameterized SQL</text>
+<rect x="608" y="540" width="288" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="609" y="541" width="286" height="36" fill="#e1edef"/>
+<text x="752" y="565" text-anchor="middle" font-size="18" font-weight="bold">SqliteBookingRepository</text>
+<text x="620" y="600" text-anchor="start" font-size="17">parameterized SQL</text>
+<text x="450" y="518" text-anchor="middle" font-size="15" font-style="italic">Speaker and Venue repositories follow the same pattern</text>
+<rect x="250" y="670" width="400" height="124" fill="white" stroke="#254659" stroke-width="2"/><rect x="251" y="671" width="398" height="36" fill="#e1edef"/>
+<text x="450" y="695" text-anchor="middle" font-size="18" font-weight="bold">SqliteDatabase</text>
+<text x="262" y="730" text-anchor="start" font-size="17">one connection, busy timeout</text>
+<text x="262" y="756" text-anchor="start" font-size="17">Schema: 7 tables, triggers</text>
+<text x="262" y="782" text-anchor="start" font-size="17">translate(SQLException)</text>
+<rect x="4" y="880" width="280" height="116" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="881" width="278" height="54" fill="#e1edef"/>
+<text x="144" y="902" text-anchor="middle" font-size="15" font-style="italic">«abstract»</text>
+<text x="144" y="923" text-anchor="middle" font-size="18" font-weight="bold">ListPage&lt;T&gt;</text>
+<text x="16" y="958" text-anchor="start" font-size="17">load(text, filter) : List&lt;T&gt;</text>
+<text x="16" y="984" text-anchor="start" font-size="17">defineColumns()</text>
+<rect x="310" y="880" width="280" height="116" fill="white" stroke="#254659" stroke-width="2"/><rect x="311" y="881" width="278" height="54" fill="#e1edef"/>
+<text x="450" y="902" text-anchor="middle" font-size="15" font-style="italic">«abstract»</text>
+<text x="450" y="923" text-anchor="middle" font-size="18" font-weight="bold">FormDialog&lt;T&gt;</text>
+<text x="322" y="958" text-anchor="start" font-size="17">fields(), prepare()</text>
+<text x="322" y="984" text-anchor="start" font-size="17">succeeded(T)</text>
+<rect x="616" y="880" width="280" height="98" fill="white" stroke="#254659" stroke-width="2"/><rect x="617" y="881" width="278" height="36" fill="#e1edef"/>
+<text x="756" y="905" text-anchor="middle" font-size="18" font-weight="bold">ReservationException</text>
+<text x="628" y="940" text-anchor="start" font-size="17">Validation, AccessDenied</text>
+<text x="628" y="966" text-anchor="start" font-size="17">Conflict, Storage</text>
+<text x="144" y="870" text-anchor="middle" font-size="15" font-style="italic">6 pages extend it</text>
+<text x="450" y="870" text-anchor="middle" font-size="15" font-style="italic">6 dialogs extend it</text>
+<text x="756" y="870" text-anchor="middle" font-size="15" font-style="italic">4 subclasses</text>
+<path d="M312 40 H592" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M616 58 H896" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M4 206 H292" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M306 206 H594" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M608 206 H896" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M148 170 L148 150 L752 150 L752 170" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M452 102 L452 170" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M452 102 L445.0 114.0 L452.0 126.0 L459.0 114.0 Z" stroke="#254659" stroke-width="2" fill="#254659"/>
+<path d="M860 170 L860 120" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M853.0 132.0 L860 120 L867.0 132.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M4 374 H292" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M148 242 L148 320" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M155.0 308.0 L148 320 L141.0 308.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M306 374 H594" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M450 242 L450 320" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M457.0 308.0 L450 320 L443.0 308.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M608 374 H896" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M752 242 L752 320" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M759.0 308.0 L752 320 L745.0 308.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M4 576 H292" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M148 540 L148 436" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M139.0 452.0 L148 436 L157.0 452.0 Z" stroke="#254659" stroke-width="2" fill="white"/>
+<path d="M306 576 H594" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M450 540 L450 436" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M441.0 452.0 L450 436 L459.0 452.0 Z" stroke="#254659" stroke-width="2" fill="white"/>
+<path d="M608 576 H896" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M752 540 L752 436" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M743.0 452.0 L752 436 L761.0 452.0 Z" stroke="#254659" stroke-width="2" fill="white"/>
+<path d="M250 706 H650" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M148 622 L148 646 L752 646 L752 622" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M450 646 L450 670" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M457.0 658.0 L450 670 L443.0 658.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M4 934 H284" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M310 934 H590" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M616 916 H896" stroke="#254659" stroke-width="2" fill="none"/>
+</g></svg>

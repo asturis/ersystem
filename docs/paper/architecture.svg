@@ -1,21 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="436" viewBox="0 0 900 436"><g font-family="Arial" font-size="18" fill="#192b3a">
-<rect x="94" y="4" width="712" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="5" width="710" height="36" fill="#e1edef"/>
-<text x="450" y="29" text-anchor="middle" font-weight="bold">JavaFX presentation</text>
-<text x="106" y="65" text-anchor="start" font-weight="normal">LoginView, Workspace, DirectoryViews, ReportView, Forms and FxJobs</text>
-<rect x="94" y="114" width="712" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="115" width="710" height="36" fill="#e1edef"/>
-<text x="450" y="139" text-anchor="middle" font-weight="bold">Application and domain</text>
-<text x="106" y="175" text-anchor="start" font-weight="normal">Services, Event hierarchy, AttendanceReport, BookingNotice</text>
-<rect x="94" y="224" width="712" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="225" width="710" height="36" fill="#e1edef"/>
-<text x="450" y="249" text-anchor="middle" font-weight="bold">Repository interfaces</text>
-<text x="106" y="285" text-anchor="start" font-weight="normal">AccountRepository     •     ScheduleRepository     •     BookingRepository</text>
-<rect x="94" y="350" width="420" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="95" y="351" width="418" height="36" fill="#e1edef"/>
-<text x="304" y="375" text-anchor="middle" font-weight="bold">SqliteDatabase + 3 repositories</text>
-<text x="106" y="411" text-anchor="start" font-weight="normal">Prepared statements, migrations</text>
-<rect x="626" y="350" width="215" height="72" fill="white" stroke="#254659" stroke-width="2"/><rect x="627" y="351" width="213" height="36" fill="#e1edef"/>
-<text x="733.5" y="375" text-anchor="middle" font-weight="bold">SQLite</text>
-<text x="638" y="411" text-anchor="start" font-weight="normal">events.db or memory</text>
-<path d="M450 76 V114 m-7 -10 l7 10 7 -10 M450 186 V224 m-7 -10 l7 10 7 -10 M514 386 H626 m-10 -7 l10 7 -10 7" stroke="#254659" stroke-width="2" fill="none" />
-<path d="M304 350 V308" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
-<path d="M304 296 l-8 13 h16 Z" stroke="#254659" stroke-width="2" fill="white" />
-<text x="400" y="329" text-anchor="middle" font-weight="normal">implements</text>
-<text x="568" y="375" text-anchor="middle" font-weight="normal">JDBC</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="730" viewBox="0 0 900 730"><g font-family="Arial" fill="#192b3a">
+<rect x="4" y="4" width="230" height="142" fill="white" stroke="#254659" stroke-width="2"/><rect x="5" y="5" width="228" height="54" fill="#e1edef"/>
+<text x="119" y="26" text-anchor="middle" font-size="15" font-style="italic">«composition root»</text>
+<text x="119" y="47" text-anchor="middle" font-size="18" font-weight="bold"></text>
+<text x="16" y="82" text-anchor="start" font-size="17">ReservationApp</text>
+<text x="16" y="108" text-anchor="start" font-size="17">opens SqliteDatabase</text>
+<text x="16" y="134" text-anchor="start" font-size="17">builds Services</text>
+<rect x="270" y="4" width="400" height="168" fill="white" stroke="#254659" stroke-width="2"/><rect x="271" y="5" width="398" height="54" fill="#e1edef"/>
+<text x="470" y="26" text-anchor="middle" font-size="15" font-style="italic">«layer»</text>
+<text x="470" y="47" text-anchor="middle" font-size="18" font-weight="bold">ui, ui.page, ui.dialog</text>
+<text x="282" y="82" text-anchor="start" font-size="17">JavaFX screens</text>
+<text x="282" y="108" text-anchor="start" font-size="17">Workspace, LoginView, FxJobs</text>
+<text x="282" y="134" text-anchor="start" font-size="17">ListPage&lt;T&gt; → 6 pages</text>
+<text x="282" y="160" text-anchor="start" font-size="17">FormDialog&lt;T&gt; → 6 dialogs</text>
+<rect x="270" y="210" width="400" height="142" fill="white" stroke="#254659" stroke-width="2"/><rect x="271" y="211" width="398" height="54" fill="#e1edef"/>
+<text x="470" y="232" text-anchor="middle" font-size="15" font-style="italic">«layer»</text>
+<text x="470" y="253" text-anchor="middle" font-size="18" font-weight="bold">service</text>
+<text x="282" y="288" text-anchor="start" font-size="17">business rules</text>
+<text x="282" y="314" text-anchor="start" font-size="17">AccountService, EventService, BookingService</text>
+<text x="282" y="340" text-anchor="start" font-size="17">ReportService, SpeakerService, VenueService</text>
+<rect x="270" y="390" width="400" height="168" fill="white" stroke="#254659" stroke-width="2"/><rect x="271" y="391" width="398" height="54" fill="#e1edef"/>
+<text x="470" y="412" text-anchor="middle" font-size="15" font-style="italic">«layer»</text>
+<text x="470" y="433" text-anchor="middle" font-size="18" font-weight="bold">repository</text>
+<text x="282" y="468" text-anchor="start" font-size="17">interfaces only</text>
+<text x="282" y="494" text-anchor="start" font-size="17">AccountRepository, EventRepository</text>
+<text x="282" y="520" text-anchor="start" font-size="17">BookingRepository, SpeakerRepository</text>
+<text x="282" y="546" text-anchor="start" font-size="17">VenueRepository, *Query records</text>
+<rect x="270" y="600" width="400" height="116" fill="white" stroke="#254659" stroke-width="2"/><rect x="271" y="601" width="398" height="54" fill="#e1edef"/>
+<text x="470" y="622" text-anchor="middle" font-size="15" font-style="italic">«layer»</text>
+<text x="470" y="643" text-anchor="middle" font-size="18" font-weight="bold">persistence</text>
+<text x="282" y="678" text-anchor="start" font-size="17">SQLite through JDBC</text>
+<text x="282" y="704" text-anchor="start" font-size="17">SqliteDatabase, Schema, Sqlite*Repository</text>
+<rect x="706" y="210" width="190" height="168" fill="white" stroke="#254659" stroke-width="2"/><rect x="707" y="211" width="188" height="54" fill="#e1edef"/>
+<text x="801" y="232" text-anchor="middle" font-size="15" font-style="italic">«package»</text>
+<text x="801" y="253" text-anchor="middle" font-size="18" font-weight="bold">model</text>
+<text x="718" y="288" text-anchor="start" font-size="17">Event + 3 types</text>
+<text x="718" y="314" text-anchor="start" font-size="17">User + 4 types</text>
+<text x="718" y="340" text-anchor="start" font-size="17">Booking, Venue</text>
+<text x="718" y="366" text-anchor="start" font-size="17">Speaker, notices</text>
+<rect x="706" y="440" width="190" height="142" fill="white" stroke="#254659" stroke-width="2"/><rect x="707" y="441" width="188" height="54" fill="#e1edef"/>
+<text x="801" y="462" text-anchor="middle" font-size="15" font-style="italic">«package»</text>
+<text x="801" y="483" text-anchor="middle" font-size="18" font-weight="bold">exception</text>
+<text x="718" y="518" text-anchor="start" font-size="17">Reservation-</text>
+<text x="718" y="544" text-anchor="start" font-size="17">  Exception + 4</text>
+<text x="718" y="570" text-anchor="start" font-size="17">subclasses</text>
+<text x="801" y="640" text-anchor="middle" font-size="15" font-style="italic">used by every layer</text>
+<text x="482" y="196" text-anchor="start" font-size="15">calls</text>
+<text x="482" y="376" text-anchor="start" font-size="15">calls interfaces</text>
+<text x="482" y="584" text-anchor="start" font-size="15">implements</text>
+<text x="100" y="650" text-anchor="start" font-size="15">wires SQLite repositories</text>
+<text x="170" y="270" text-anchor="start" font-size="15">creates</text>
+<path d="M4 58 H234" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M270 58 H670" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M270 264 H670" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M270 444 H670" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M270 654 H670" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M706 264 H896" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M706 494 H896" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M470 172 L470 210" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M477.0 198.0 L470 210 L463.0 198.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M470 352 L470 390" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M477.0 378.0 L470 390 L463.0 378.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M470 600 L470 558" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M461.0 574.0 L470 558 L479.0 574.0 Z" stroke="#254659" stroke-width="2" fill="white"/>
+<path d="M234 50 L270 50" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M258.0 43.0 L270 50 L258.0 57.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M160 146 L160 280 L270 280" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M258.0 273.0 L270 280 L258.0 287.0" stroke="#254659" stroke-width="2" fill="none"/>
+<path d="M80 146 L80 660 L270 660" stroke="#254659" stroke-width="2" fill="none" stroke-dasharray="7 4"/>
+<path d="M258.0 653.0 L270 660 L258.0 667.0" stroke="#254659" stroke-width="2" fill="none"/>
+</g></svg>
