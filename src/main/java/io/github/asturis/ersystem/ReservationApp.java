@@ -1,21 +1,33 @@
 package io.github.asturis.ersystem;
 
+import io.github.asturis.ersystem.exception.ReservationException;
+import io.github.asturis.ersystem.exception.StorageException;
+import io.github.asturis.ersystem.model.Area;
+import io.github.asturis.ersystem.model.User;
+import io.github.asturis.ersystem.persistence.DemoData;
+import io.github.asturis.ersystem.persistence.SqliteDatabase;
+import io.github.asturis.ersystem.service.Services;
+import io.github.asturis.ersystem.ui.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.logging.Level;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
-import java.nio.file.*;
-import java.sql.SQLException;
-import java.util.logging.Level;
 
-/** JavaFX entry point. Opens the local database, wires services to repositories and switches screens. */
+/**
+ * JavaFX entry point and composition root: the only class that knows both SQLite and the screens.
+ * It opens the database, plugs the SQLite repositories into the services and switches screens.
+ */
 public final class ReservationApp extends Application {
+    private final DemoData.Keys keys = DemoData.Keys.generate();
     private SqliteDatabase localDb;
     private SqliteDatabase demoDb;
-    private final DemoData.Keys keys = DemoData.Keys.generate();
-    private ReservationService local;
+    private Services local;
     private Throwable startupFailure;
     private Stage stage;
     private FxJobs jobs;
@@ -27,7 +39,7 @@ public final class ReservationApp extends Application {
             Files.createDirectories(directory);
             AppLog.writeTo(directory);
             localDb = new SqliteDatabase("jdbc:sqlite:" + directory.resolve("events.db"));
-            setup = localDb.accounts().needsAdmin();
+            setup = localDb.repositories().accounts().needsAdmin();
         } catch (Exception | LinkageError error) {
             startupFailure = error;
         }
@@ -36,15 +48,15 @@ public final class ReservationApp extends Application {
     @Override public void start(Stage window) {
         try {
             Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> {
-                AppLog.LOG.log(Level.SEVERE, "Uncaught error on the JavaFX thread", error);
-                if (window.isShowing()) {
-                    new Alert(Alert.AlertType.ERROR, "Unexpected error. Please reopen this view.").showAndWait();
-                } else Platform.exit();
+                AppLog.ROOT.log(Level.SEVERE, "Uncaught error on the JavaFX thread", error);
+                if (window.isShowing()) new Alert(Alert.AlertType.ERROR, "Unexpected error. Please reopen this view.").showAndWait();
+                else Platform.exit();
             });
+            if (startupFailure instanceof ReservationException known) throw known;
             if (startupFailure != null) throw new StorageException("Could not open the database.", startupFailure);
             show(window, localDb, setup);
         } catch (Exception | LinkageError ex) {
-            AppLog.LOG.log(Level.SEVERE, "Startup failed", ex);
+            AppLog.ROOT.log(Level.SEVERE, "Startup failed", ex);
             try {
                 new Alert(Alert.AlertType.ERROR, "Startup failed. " + Dialogs.explain(ex)).showAndWait();
             } finally {
@@ -53,13 +65,14 @@ public final class ReservationApp extends Application {
         }
     }
 
-    /** Wires the services to one database. Dependency inversion: services only see the interfaces. */
-    static ReservationService services(SqliteDatabase db) {
-        var services = new ReservationService(db.accounts(), db.schedule(), db.bookings());
-        services.bookings.subscribe(notice -> AppLog.LOG.info(notice.describe()));
+    /** Wires the services to one database and records every booking notice in the log. */
+    static Services services(SqliteDatabase db) {
+        var services = new Services(db.repositories());
+        services.bookings.subscribe(notice -> AppLog.ROOT.info(notice.describe()));
         return services;
     }
 
+    /** Shows the sign-in screen for a database. Also used by the screen tests. */
     void show(Stage window, SqliteDatabase db, boolean firstRun) {
         stage = window;
         localDb = db;
@@ -77,7 +90,7 @@ public final class ReservationApp extends Application {
 
     private void login() {
         stage.setTitle("ERSystem  •  Event Reservation System");
-        new LoginView(stage, jobs, local, session -> {
+        new LoginView(new UiContext(stage, local, jobs), session -> {
             setup = false;
             workspace(session);
         }, this::demo).show(setup);
@@ -88,18 +101,18 @@ public final class ReservationApp extends Application {
             if (demoDb == null) demoDb = new SqliteDatabase("jdbc:sqlite::memory:", keys);
             var session = services(demoDb);
             switch (role) {
-                case Administrator -> session.accounts.login("admin@example.com", keys.admin());
-                case Manager -> session.accounts.login("Morgan", keys.manager());
-                case Participant -> session.accounts.login("Sam", keys.participant());
+                case ADMINISTRATOR -> session.accounts.login("admin@example.com", keys.admin());
+                case MANAGER -> session.accounts.login("morgan", keys.manager());
+                case PARTICIPANT -> session.accounts.login("sam", keys.participant());
             }
             return session;
         }, this::workspace);
     }
 
-    private void workspace(ReservationService session) {
+    private void workspace(Services session) {
         boolean demo = session != local;
         stage.setTitle(demo ? "ERSystem  •  Demo session" : "ERSystem  •  Local data");
-        new Workspace(stage, session, jobs, this::login, demo).navigate("Events");
+        new Workspace(new UiContext(stage, session, jobs), this::login, demo).navigate(Area.EVENTS);
     }
 
     boolean busy() { return jobs.busy(); }
@@ -111,9 +124,9 @@ public final class ReservationApp extends Application {
 
     private void closeDatabases() {
         try (var primary = localDb; var samples = demoDb) {
-            // Closing both resources also handles a failure in one close operation.
+            // try-with-resources closes both, even if one close fails.
         } catch (SQLException ex) {
-            AppLog.LOG.log(Level.WARNING, "Could not close the database", ex);
+            AppLog.ROOT.log(Level.WARNING, "Could not close the database", ex);
         }
     }
 }

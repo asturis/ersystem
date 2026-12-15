@@ -1,5 +1,7 @@
 package io.github.asturis.ersystem;
 
+import io.github.asturis.ersystem.model.*;
+import io.github.asturis.ersystem.persistence.SqliteDatabase;
 import javafx.application.Platform;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
@@ -77,15 +79,16 @@ class ScreenTest {
     @Test void signInShowsScreensForEachRole() throws Exception {
         onFx(() -> {
             var db = new SqliteDatabase("jdbc:sqlite::memory:");
-            db.accounts().createAdmin("owner@example.com", "OwnerPass!");
-            db.accounts().save(User.of(0, "Pat Rice", "pat@example.com", "pat", false, null), "PatPass123");
-            db.accounts().save(User.of(0, "Max Hale", "max@example.com", "max", false, Event.Kind.Lecture), "MaxPass123");
+            var data = db.repositories();
+            data.accounts().createAdmin("owner@example.com", "OwnerPass!");
+            data.accounts().save(new Participant(0, "Pat", "Rice", "pat@example.com", "pat"), "PatPass123");
+            data.accounts().save(new Manager(0, "Max", "Hale", "max@example.com", "max", Event.Kind.LECTURE), "MaxPass123");
             open(db, false);
             login("owner@example.com", "WrongPass!");
             assertEquals("Incorrect login or password.", error());
             assertTrue(menu().contains("Sign in"));
             login("owner@example.com", "OwnerPass!");
-            assertTrue(menu().containsAll(java.util.List.of("Events", "Bookings", "Speakers", "Accounts", "Report")));
+            assertTrue(menu().containsAll(java.util.List.of("Events", "Bookings", "Speakers", "Venues", "Accounts", "Report")));
             click("Sign out");
             login("MAX", "MaxPass123");
             assertTrue(menu().containsAll(java.util.List.of("Events", "Bookings", "Report")));
@@ -101,8 +104,9 @@ class ScreenTest {
     @Test void eventEditorKeepsInvalidInputForCorrection() throws Exception {
         onFx(() -> {
             var db = new SqliteDatabase("jdbc:sqlite::memory:");
-            db.accounts().createAdmin("owner@example.com", "OwnerPass!");
-            db.schedule().save(new Speaker(0, "Ada Brooks"));
+            db.repositories().accounts().createAdmin("owner@example.com", "OwnerPass!");
+            db.repositories().speakers().save(new Speaker(0, "Ada Brooks"));
+            db.repositories().venues().save(new Venue(0, "Hall", 100));
             open(db, false);
             login("owner@example.com", "OwnerPass!");
             click("+ Add event");
@@ -111,7 +115,6 @@ class ScreenTest {
                     .map(TextField.class::cast).toList();
             var save = (Button) pane.lookupButton(pane.getButtonTypes().getLast());
             fields.get(0).setText("Night talk");
-            fields.get(1).setText("Hall");
             pane.lookupAll(".combo-box").stream().map(ComboBox.class::cast)
                     .forEach(box -> box.getSelectionModel().selectFirst());
             var time = fields.stream().filter(f -> f.getText().equals("18:00")).findFirst().orElseThrow();
@@ -173,15 +176,19 @@ class ScreenTest {
             assertTrue(stage.getScene().getRoot().lookupAll(".button").stream()
                     .noneMatch(node -> node instanceof Button b && b.getText().equals("Report")));
             var table = (TableView<?>) stage.getScene().lookup(".table-view");
-            assertEquals(12, table.getItems().size());
+            assertEquals(28, table.getItems().size(), "upcoming events only");
             var search = (TextField) stage.getScene().lookup(".text-field");
             search.setText("Wheel throwing");
+            ready();
             assertEquals(1, table.getItems().size());
             search.clear();
+            ready();
             var filter = (ComboBox<?>) stage.getScene().lookup(".combo-box");
             filter.getSelectionModel().selectLast();
-            assertEquals(11, table.getItems().size());
+            ready();
+            assertEquals(26, table.getItems().size());
             filter.getSelectionModel().selectFirst();
+            ready();
             table.getSelectionModel().select(0);
             snapshot("events");
             click("Reserve a seat");
@@ -203,13 +210,13 @@ class ScreenTest {
             ready();
             click("My bookings");
             var booked = (Booking) table().getItems().getFirst();
-            assertEquals(Event.Ticket.Student, booked.ticket());
+            assertEquals(Event.Ticket.STUDENT, booked.ticket());
             assertEquals(2000, booked.cents());
             snapshot("ticket");
             click("Sign out");
             click("Manager");
             snapshot("manager");
-            assertEquals(4, ((TableView<?>) stage.getScene().lookup(".table-view")).getItems().size());
+            assertEquals(12, ((TableView<?>) stage.getScene().lookup(".table-view")).getItems().size());
             click("Sign out");
             click("Administrator");
             click("Accounts");
@@ -233,12 +240,22 @@ class ScreenTest {
                 ((Button) pane.lookupButton(pane.getButtonTypes().getLast())).fire();
             }
             ready();
-            assertEquals(12, table().getItems().size());
+            assertEquals(22, table().getItems().size());
+            click("Venues");
+            snapshot("venues");
+            click("+ Add venue");
+            {
+                var pane = dialog();
+                modalSnapshot("venue", pane);
+                ((Button) pane.lookupButton(ButtonType.CANCEL)).fire();
+            }
+            ready();
+            assertEquals(16, table().getItems().size());
             click("Bookings");
             snapshot("bookings");
             click("Report");
             snapshot("report");
-            assertReport(12, 79, "€1409.69");
+            assertReport(34, 522, "11%", "€10137.29");
             click("Events");
             click("+ Add event");
             {
@@ -247,18 +264,18 @@ class ScreenTest {
                 var fields = pane.lookupAll(".text-field").stream().filter(TextField.class::isInstance)
                         .map(TextField.class::cast).filter(f -> f.getText().isEmpty()).toList();
                 fields.get(0).setText("New event");
-                fields.get(1).setText("New hall");
                 pane.lookupAll(".combo-box").stream().filter(ComboBox.class::isInstance)
                         .map(ComboBox.class::cast).forEach(box -> box.getSelectionModel().selectFirst());
                 ((Button) pane.lookupButton(pane.getButtonTypes().getLast())).fire();
             }
             ready();
-            assertEquals(13, table().getItems().size());
+            assertEquals(35, table().getItems().size());
             click("Sign out");
 
             click("Manager");
             click("Bookings");
             ((TextField) stage.getScene().lookup(".text-field")).setText(booked.reference());
+            ready();
             var roster = (TableView<?>) stage.getScene().lookup(".table-view");
             assertEquals(1, roster.getItems().size());
             roster.getSelectionModel().selectFirst();
@@ -266,20 +283,20 @@ class ScreenTest {
             click("Cancel booking");
             assertTrue(roster.getItems().isEmpty());
             click("Report");
-            assertReport(5, 26, "€606.09");
+            assertReport(13, 112, "62%", "€2389.49");
 
             click("Sign out");
             click("Administrator");
             click("Report");
-            assertReport(13, 78, "€1389.69");
+            assertReport(35, 521, "11%", "€10117.29");
             return null;
         });
     }
 
-    private void assertReport(int events, int seats, String amount) {
+    private void assertReport(int events, int seats, String occupancy, String amount) {
         var metrics = stage.getScene().getRoot().lookupAll(".metric-value").stream()
                 .map(node -> ((Label) node).getText()).toList();
-        assertEquals(java.util.List.of(String.valueOf(events), String.valueOf(seats), amount), metrics);
+        assertEquals(java.util.List.of(String.valueOf(events), String.valueOf(seats), occupancy, amount), metrics);
     }
 
     private DialogPane dialog() {
