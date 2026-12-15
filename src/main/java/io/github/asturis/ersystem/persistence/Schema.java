@@ -1,6 +1,7 @@
 package io.github.asturis.ersystem.persistence;
 
 import io.github.asturis.ersystem.model.Event;
+import io.github.asturis.ersystem.model.Venue;
 import java.util.List;
 
 /**
@@ -8,6 +9,9 @@ import java.util.List;
  * Seats taken and ticket value are never stored; they are counted from {@code bookings}.
  * Triggers repeat the business rules inside the write, so a second window or a direct insert cannot
  * break them. Their messages are full sentences because they reach the user.
+ * Each limit is written once: the CHECK bounds come from {@link Venue#MAX_SEATS} and the
+ * {@link Event.Details} constants, and the type limits are copied from {@link Event.Kind} into
+ * event_types. RulesAgreeTest checks that Java and SQL accept and reject the same boundary values.
  */
 final class Schema {
     private Schema() {}
@@ -39,8 +43,8 @@ final class Schema {
         CREATE TABLE venues(
           id INTEGER PRIMARY KEY,
           name TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK(length(trim(name)) > 0),
-          seats INTEGER NOT NULL CHECK(seats BETWEEN 1 AND 5000))
-        """, """
+          seats INTEGER NOT NULL CHECK(seats BETWEEN 1 AND %d))
+        """.formatted(Venue.MAX_SEATS), """
         CREATE TABLE events(
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           title TEXT NOT NULL CHECK(length(trim(title)) > 0),
@@ -48,10 +52,10 @@ final class Schema {
           venue_id INTEGER NOT NULL REFERENCES venues(id),
           speaker_id INTEGER NOT NULL REFERENCES speakers(id),
           start TEXT NOT NULL,
-          minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 1440),
+          minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND %d),
           capacity INTEGER NOT NULL CHECK(capacity > 0),
-          cents INTEGER NOT NULL CHECK(cents BETWEEN 0 AND 1000000))
-        """, """
+          cents INTEGER NOT NULL CHECK(cents BETWEEN 0 AND %d))
+        """.formatted(Event.Details.MAX_MINUTES, Event.Details.MAX_CENTS), """
         CREATE TABLE bookings(
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           participant_id INTEGER NOT NULL REFERENCES users(id),

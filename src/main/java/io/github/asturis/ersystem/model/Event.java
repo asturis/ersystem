@@ -16,6 +16,7 @@ public abstract sealed class Event permits Workshop, Lecture, Concert {
     public record Details(int id, String title, Venue venue, LocalDateTime start, int minutes,
                           Speaker speaker, int capacity, int cents) {
         public static final int MAX_CENTS = 1_000_000;
+        public static final int MAX_MINUTES = 1440;
 
         public Details {
             title = title == null ? "" : title.strip();
@@ -24,7 +25,7 @@ public abstract sealed class Event permits Workshop, Lecture, Concert {
             if (venue == null) throw new ValidationException("Select a venue.");
             if (speaker == null) throw new ValidationException("Select a speaker or performer.");
             if (start == null) throw new ValidationException("Select a start date and time.");
-            if (minutes < 1 || minutes > 1440)
+            if (minutes < 1 || minutes > MAX_MINUTES)
                 throw new ValidationException("Duration must be between 1 and 1,440 minutes.");
             if (cents < 0 || cents > MAX_CENTS)
                 throw new ValidationException("Enter a price from €0 to €10,000.");
