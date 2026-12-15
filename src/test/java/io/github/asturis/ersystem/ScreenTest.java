@@ -7,19 +7,28 @@ import javafx.scene.control.*;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@EnabledIfSystemProperty(named = "screens", matches = "true")
+/**
+ * Drives the real JavaFX screens. Runs with every <code>mvn test</code> on a machine with a display; it is skipped
+ * on a headless machine or with <code>-Dscreens=false</code>. <code>-Dscreenshots=true</code> also refreshes the
+ * illustrations in docs/images.
+ */
+@DisabledIfSystemProperty(named = "screens", matches = "false")
 class ScreenTest {
+    private static final boolean SAVE_SCREENSHOTS = Boolean.getBoolean("screenshots");
+
     private Stage stage;
     private final ReservationApp app = new ReservationApp();
 
     @BeforeAll static void startToolkit() throws Exception {
+        Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless(), "no display: JavaFX screens cannot open");
         var started = new CountDownLatch(1);
         Platform.startup(started::countDown);
         Platform.setImplicitExit(false);
@@ -344,6 +353,7 @@ class ScreenTest {
     }
 
     private void saveImage(String name, javafx.scene.image.WritableImage image) throws Exception {
+        if (!SAVE_SCREENSHOTS) return;
         int width = (int) image.getWidth(), height = (int) image.getHeight();
         var output = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < height; y++)
