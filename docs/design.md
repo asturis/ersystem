@@ -29,7 +29,7 @@ The full description, with method tables, test results and the illustrated manua
 ![Entity relationship diagram](paper/er.svg)
 
 - Third normal form: venues and speakers are stored once and referenced by key; `event_types` and `ticket_types` are reference tables. `bookings.price` is the agreed price and is deliberately not derived from the current event price.
-- CHECK, UNIQUE, NOT NULL and foreign keys cover every rule that can be stated on one row. Triggers cover the rest: capacity against the venue and the type limit, overlapping use of a venue or speaker, full events, bookings by staff, and promotion of a participant who holds tickets.
+- CHECK, UNIQUE, NOT NULL and foreign keys cover every rule that can be stated on one row. The numeric bounds are built from the Java constants (`Venue.MAX_SEATS`, `Event.Details.MAX_MINUTES`, `MAX_CENTS`) and the type limits from `Event.Kind`, so each number is written once; `RulesAgreeTest` checks that Java and SQL accept and reject the same boundary values. Triggers cover the rest: capacity against the venue and the type limit, overlapping use of a venue or speaker, full events, bookings by staff, and promotion of a participant who holds tickets.
 - Search and filters are SQL `WHERE` clauses with parameters; user-typed `%` and `_` are escaped.
 - Every connection sets `foreign_keys = ON` and `busy_timeout = 5000`. `ConcurrencyTest` shows that 24 simultaneous buyers on separate connections buy exactly the 5 free seats.
 - `PRAGMA user_version` stores the schema version (5). Other versions are refused without changes.

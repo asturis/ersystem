@@ -66,13 +66,19 @@ The services depend only on the repository interfaces; only `ReservationApp` kno
 .\mvnw.cmd test
 ```
 
-runs 49 tests: model, service (in-memory repositories), database and a concurrency test in which 24 threads with their own connections try to buy the last 5 seats at once (repeated 3 times). The 4 JavaFX tests in `ScreenTest` need a desktop and are skipped by default:
+runs all 57 tests (55 methods; `ConcurrencyTest` repeats 3 times):
+
+- model and service tests, the services running on in-memory repositories;
+- database tests on temporary SQLite files, including raw SQL that bypasses the Java checks;
+- `RulesAgreeTest`, which feeds the values on both sides of every limit to the Java model and to the database and expects the same answer;
+- `ConcurrencyTest`, where 24 threads with their own connections try to buy the last 5 seats at once;
+- `ScreenTest`, 4 tests that drive the real JavaFX windows (sign-up, sign-in per role, editor validation, a full walkthrough).
+
+The JavaFX tests are skipped automatically on a machine without a display, or with `-Dscreens=false`. To refresh the screenshots in `docs/images`:
 
 ```powershell
-.\mvnw.cmd test "-Dscreens=true"
+.\mvnw.cmd test "-Dscreenshots=true"
 ```
-
-runs all 53 and regenerates the screenshots in `docs/images`. All tests use temporary databases.
 
 ## Rebuilding the documentation
 
